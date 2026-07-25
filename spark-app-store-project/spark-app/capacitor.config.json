@@ -1,0 +1,27 @@
+{
+  "appId": "com.yourcompany.spark",
+  "appName": "Spark",
+  "webDir": "www",
+  "backgroundColor": "#0E0B14",
+  "ios": {
+    "contentInset": "never",
+    "backgroundColor": "#0E0B14",
+    "limitsNavigationsToAppBoundDomains": true
+  },
+  "android": {
+    "backgroundColor": "#0E0B14",
+    "allowMixedContent": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1200,
+      "backgroundColor": "#0E0B14",
+      "showSpinner": false,
+      "androidScaleType": "CENTER_CROP"
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#0E0B14"
+    }
+  }
+}

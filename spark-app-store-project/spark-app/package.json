@@ -1,0 +1,24 @@
+{
+  "name": "spark-dating",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Spark — dating and live streaming app",
+  "scripts": {
+    "sync": "npx cap sync",
+    "ios": "npx cap open ios",
+    "android": "npx cap open android",
+    "icons": "npx @capacitor/assets generate --iconBackgroundColor '#FF4D6D' --splashBackgroundColor '#0E0B14'"
+  },
+  "dependencies": {
+    "@capacitor/core": "^6.1.2",
+    "@capacitor/ios": "^6.1.2",
+    "@capacitor/android": "^6.1.2",
+    "@capacitor/camera": "^6.1.0",
+    "@capacitor/splash-screen": "^6.0.2",
+    "@capacitor/status-bar": "^6.0.1"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^6.1.2",
+    "@capacitor/assets": "^3.0.5"
+  }
+}

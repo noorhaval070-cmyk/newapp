@@ -1,0 +1,1832 @@
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0E0B14">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Spark">
+<title>Spark</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+<style>
+  :root{
+    --bg:#0E0B14;
+    --surface:#1A1622;
+    --surface-2:#241E30;
+    --line:#332B44;
+    --text:#F4F1F8;
+    --muted:#9A90AE;
+    --grad-a:#FF5069;
+    --grad-b:#FF7A45;
+    --grad-c:#8B5CF6;
+    --like:#28E0A6;
+    --nope:#FF4B6E;
+    --super:#43B4FF;
+    --font:'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none !important}
+  html,body{height:100%;overflow:hidden;overscroll-behavior:none}
+  body{
+    font-family:var(--font);background:#000;color:var(--text);
+    display:flex;align-items:center;justify-content:center;
+    height:100dvh;width:100vw;position:fixed;inset:0;
+    touch-action:pan-y;-webkit-font-smoothing:antialiased;
+  }
+
+  /* phone frame — full screen on an actual phone, framed on desktop */
+  .phone{
+    width:100%;height:100dvh;
+    background:var(--bg);position:relative;overflow:hidden;
+    display:flex;flex-direction:column;
+    padding-top:env(safe-area-inset-top);
+  }
+  /* desktop preview: sit it in a device frame */
+  @media(min-width:440px){
+    .phone{
+      max-width:420px;max-height:900px;height:min(100dvh,900px);
+      border-radius:42px;border:1px solid #1c1826;
+      box-shadow:0 40px 120px rgba(0,0,0,.6);
+      padding-top:0;
+    }
+  }
+
+  /* top bar */
+  .topbar{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:calc(14px + env(safe-area-inset-top)) 20px 10px;flex:none;z-index:20;
+  }
+  @media(min-width:440px){ .topbar{padding:16px 20px 10px} }
+  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:22px;letter-spacing:-.02em}
+  .icon-btn{
+    width:40px;height:40px;border-radius:50%;border:1px solid var(--line);
+    background:var(--surface);color:var(--muted);display:grid;place-items:center;cursor:pointer;
+  }
+  .icon-btn:active{transform:scale(.94)}
+  .icon-btn svg{width:19px;height:19px}
+
+  /* screens */
+  .screen{flex:1;position:relative;display:none;flex-direction:column;min-height:0}
+  .screen.on{display:flex}
+
+  /* ── DECK ─────────────────────────────── */
+  .deck-wrap{flex:1;position:relative;padding:6px 16px 4px;min-height:0}
+  .card{
+    position:absolute;inset:6px 16px 4px;border-radius:26px;overflow:hidden;
+    background:var(--surface);will-change:transform;touch-action:none;cursor:grab;
+    box-shadow:0 20px 50px rgba(0,0,0,.5);
+    transition:transform .5s cubic-bezier(.19,1,.22,1), opacity .4s;
+  }
+  .card.dragging{transition:none;cursor:grabbing}
+  .card .photo{position:absolute;inset:0}
+  .card .photo svg{width:100%;height:100%;display:block}
+  .scrim{position:absolute;inset:0;background:linear-gradient(to top,rgba(8,6,12,.94) 4%,rgba(8,6,12,.55) 26%,transparent 52%)}
+  .card-info{position:absolute;left:0;right:0;bottom:0;padding:20px 22px 22px}
+  .card-info .nm{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+  .card-info h2{font-size:27px;font-weight:800;letter-spacing:-.02em}
+  .card-info h2 span{font-weight:500;opacity:.9}
+  .verified{width:19px;height:19px;border-radius:50%;background:var(--super);display:grid;place-items:center}
+  .verified svg{width:11px;height:11px}
+  .meta{display:flex;align-items:center;gap:6px;color:#E8E2F0;font-size:13.5px;margin-top:7px;opacity:.9}
+  .dot{width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.7}
+  .bio{font-size:14.5px;line-height:1.45;color:#EDE8F4;margin-top:11px;opacity:.94;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:13px}
+  .chip{font-size:12px;font-weight:600;padding:6px 11px;border-radius:20px;
+    background:rgba(255,255,255,.13);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.14)}
+  .expand-hint{position:absolute;top:16px;right:16px;width:34px;height:34px;border-radius:50%;
+    background:rgba(0,0,0,.35);backdrop-filter:blur(6px);display:grid;place-items:center;border:1px solid rgba(255,255,255,.2)}
+  .expand-hint svg{width:16px;height:16px;color:#fff}
+
+  /* swipe stamps */
+  .stamp{position:absolute;top:34px;font-weight:800;font-size:34px;letter-spacing:.04em;
+    padding:6px 16px;border:4px solid currentColor;border-radius:12px;opacity:0;pointer-events:none}
+  .stamp.like{left:24px;transform:rotate(-16deg);color:var(--like)}
+  .stamp.nope{right:24px;transform:rotate(16deg);color:var(--nope)}
+  .stamp.sup{left:50%;bottom:120px;top:auto;transform:translateX(-50%) rotate(-8deg);color:var(--super);font-size:26px}
+
+  /* action bar */
+  .actions{display:flex;align-items:center;justify-content:center;gap:16px;padding:14px 0 18px;flex:none}
+  .act{border:none;border-radius:50%;cursor:pointer;display:grid;place-items:center;
+    background:var(--surface);box-shadow:0 8px 22px rgba(0,0,0,.4);transition:transform .12s}
+  .act:active{transform:scale(.88)}
+  .act svg{width:26px;height:26px}
+  .act.sm{width:52px;height:52px}
+  .act.sm svg{width:22px;height:22px}
+  .act.lg{width:66px;height:66px}
+  .act.nope{color:var(--nope)} .act.nope svg{stroke-width:2.5}
+  .act.like{color:var(--like)}
+  .act.super{color:var(--super)}
+  .act.rewind{color:#FFC04D} .act.boost{color:var(--grad-c)}
+
+  .deck-empty{position:absolute;inset:6px 16px;border-radius:26px;background:var(--surface);
+    display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:30px;gap:8px}
+  .deck-empty .big{font-size:20px;font-weight:800}
+  .deck-empty p{color:var(--muted);font-size:14.5px;line-height:1.5;max-width:26ch}
+
+  /* ── PROFILE SHEET ─────────────────────── */
+  .sheet{position:absolute;inset:0;background:var(--bg);z-index:40;transform:translateY(100%);
+    transition:transform .38s cubic-bezier(.19,1,.22,1);overflow-y:auto;display:flex;flex-direction:column}
+  .sheet.on{transform:none}
+  .sheet .hero{height:440px;position:relative;flex:none}
+  .sheet .hero svg{width:100%;height:100%}
+  .sheet .hero .scrim{background:linear-gradient(to top,var(--bg) 2%,transparent 40%)}
+  .sheet-close{position:absolute;top:16px;left:16px;width:40px;height:40px;border-radius:50%;
+    background:rgba(0,0,0,.4);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.2);
+    color:#fff;display:grid;place-items:center;cursor:pointer;z-index:2}
+  .sheet-body{padding:0 22px 120px;margin-top:-40px;position:relative}
+  .sheet-body h2{font-size:30px;font-weight:800;letter-spacing:-.02em;display:flex;align-items:center;gap:9px}
+  .sheet-body h2 span{font-weight:500;opacity:.85}
+  .sect{margin-top:22px}
+  .sect .lbl{font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:9px}
+  .sect p{font-size:15.5px;line-height:1.55;color:#E4DEEE}
+  .qa{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-top:10px}
+  .qa .q{font-size:12.5px;color:var(--muted);margin-bottom:5px}
+  .qa .a{font-size:17px;font-weight:600;line-height:1.35}
+  .info-grid{display:flex;flex-wrap:wrap;gap:8px}
+  .info-grid .chip{background:var(--surface);border:1px solid var(--line)}
+  .sheet-actions{position:sticky;bottom:0;display:flex;gap:14px;justify-content:center;
+    padding:14px 0 22px;background:linear-gradient(to top,var(--bg) 60%,transparent)}
+
+  /* ── MATCHES / MESSAGES LIST ───────────── */
+  .list-screen{overflow-y:auto;padding:0 20px 24px}
+  .list-screen h1{font-size:26px;font-weight:800;letter-spacing:-.02em;margin:8px 0 16px}
+  .newmatch-row{display:flex;gap:14px;overflow-x:auto;padding-bottom:16px;margin-bottom:8px;scrollbar-width:none}
+  .newmatch-row::-webkit-scrollbar{display:none}
+  .nm-card{flex:none;text-align:center;cursor:pointer}
+  .nm-av{width:70px;height:70px;border-radius:50%;overflow:hidden;border:3px solid var(--grad-a);padding:2px;background:var(--bg)}
+  .nm-av svg{width:100%;height:100%;border-radius:50%}
+  .nm-card span{display:block;font-size:12px;margin-top:6px;color:var(--muted)}
+  .subhead{font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:6px 0 4px}
+  .msg-row{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);cursor:pointer;width:100%;background:none;border-left:0;border-right:0;border-top:0;text-align:left}
+  .msg-row:active{opacity:.6}
+  .msg-av{width:58px;height:58px;border-radius:50%;overflow:hidden;flex:none}
+  .msg-av svg{width:100%;height:100%}
+  .msg-meta{flex:1;min-width:0}
+  .msg-meta .mn{font-weight:700;font-size:16px}
+  .msg-meta .mp{font-size:13.5px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:230px}
+  .msg-meta .mp.unread{color:var(--text);font-weight:600}
+  .msg-time{font-size:12px;color:var(--muted);flex:none}
+  .list-empty{text-align:center;color:var(--muted);padding:60px 20px;font-size:14.5px;line-height:1.6}
+
+  /* ── CHAT ──────────────────────────────── */
+  .chat-head{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line);flex:none}
+  .chat-head .back{color:var(--text);background:none;border:none;cursor:pointer;display:grid;place-items:center;width:34px;height:34px}
+  .chat-head .back svg{width:22px;height:22px}
+  .chat-head .msg-av{width:42px;height:42px}
+  .chat-head .cn{font-weight:700;font-size:16px}
+  .chat-head .cs{font-size:12px;color:var(--like)}
+  .thread{flex:1;overflow-y:auto;padding:18px 16px;display:flex;flex-direction:column;gap:8px;min-height:0}
+  .match-banner{text-align:center;padding:8px 0 18px}
+  .match-banner .mb-av{width:80px;height:80px;border-radius:50%;overflow:hidden;margin:0 auto 8px;border:3px solid var(--grad-a)}
+  .match-banner .mb-av svg{width:100%;height:100%}
+  .match-banner p{font-size:13px;color:var(--muted)}
+  .match-banner b{color:var(--grad-a)}
+  .bubble{max-width:76%;padding:10px 14px;border-radius:20px;font-size:15px;line-height:1.4;word-wrap:break-word}
+  .bubble.them{align-self:flex-start;background:var(--surface-2);border-bottom-left-radius:6px}
+  .bubble.me{align-self:flex-end;background:linear-gradient(135deg,var(--grad-a),var(--grad-b));border-bottom-right-radius:6px;color:#fff;font-weight:500}
+  .bubble.typing{color:var(--muted);font-style:italic}
+  .composer{display:flex;gap:9px;padding:12px 14px;border-top:1px solid var(--line);flex:none;align-items:center}
+  .composer input{flex:1;background:var(--surface);border:1px solid var(--line);border-radius:22px;
+    padding:12px 16px;color:var(--text);font-family:inherit;font-size:15px}
+  .composer input:focus{outline:none;border-color:var(--grad-c)}
+  .composer .send{width:44px;height:44px;border-radius:50%;border:none;cursor:pointer;flex:none;
+    background:linear-gradient(135deg,var(--grad-a),var(--grad-b));display:grid;place-items:center}
+  .composer .send svg{width:20px;height:20px;color:#fff}
+  .composer .send:active{transform:scale(.9)}
+
+  /* ── BOTTOM NAV ────────────────────────── */
+  .nav{display:flex;justify-content:space-around;padding:10px 0 max(10px,env(safe-area-inset-bottom));
+    border-top:1px solid var(--line);background:var(--bg);flex:none;z-index:20}
+  .nav button{background:none;border:none;cursor:pointer;color:var(--muted);display:grid;place-items:center;
+    gap:3px;font-size:10px;font-weight:600;padding:4px 12px;position:relative}
+  .nav button svg{width:25px;height:25px}
+  .nav button.active{color:var(--text)}
+  .nav .badge{position:absolute;top:-1px;right:12px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;
+    background:var(--grad-a);color:#fff;font-size:10px;font-weight:800;display:grid;place-items:center}
+
+  /* ── MATCH OVERLAY ─────────────────────── */
+  .overlay{position:absolute;inset:0;z-index:60;display:none;flex-direction:column;
+    align-items:center;justify-content:center;padding:34px;text-align:center;
+    background:linear-gradient(160deg,rgba(255,80,105,.28),rgba(139,92,246,.28)),rgba(8,6,12,.9);
+    backdrop-filter:blur(14px)}
+  .overlay.on{display:flex;animation:fade .3s}
+  @keyframes fade{from{opacity:0}to{opacity:1}}
+  .overlay h1{font-size:42px;font-weight:800;letter-spacing:-.02em;line-height:1;
+    background:linear-gradient(135deg,#fff,#FFD6DE);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .overlay .subt{color:#E8E2F0;font-size:15px;margin-top:10px}
+  .overlay .avs{display:flex;margin:30px 0;position:relative}
+  .overlay .avs .av{width:118px;height:118px;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 12px 30px rgba(0,0,0,.5)}
+  .overlay .avs .av:last-child{margin-left:-30px}
+  .overlay .avs .av svg{width:100%;height:100%}
+  .overlay .ov-actions{width:100%;max-width:320px;display:flex;flex-direction:column;gap:12px;margin-top:6px}
+  .overlay .ov-btn{padding:15px;border-radius:30px;font-weight:700;font-size:16px;cursor:pointer;border:none;font-family:inherit}
+  .overlay .ov-btn.primary{background:#fff;color:#E23A5A}
+  .overlay .ov-btn.ghost{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.35)}
+  .heart-burst{position:absolute;font-size:22px;pointer-events:none;animation:float 1.1s ease-out forwards}
+  @keyframes float{0%{opacity:1;transform:translateY(0) scale(.6)}100%{opacity:0;transform:translateY(-160px) scale(1.3)}}
+
+  /* ── LOGO MARK ─────────────────────────── */
+  .mark{display:block;flex:none;position:relative}
+  .mark svg{width:100%;height:100%;display:block}
+  .mark.sm{width:28px;height:28px}
+  .mark.lg{width:76px;height:76px;margin-bottom:24px}
+  .mark.xl{width:104px;height:104px}
+  .mark.lg::after,.mark.xl::after{content:"";position:absolute;inset:-24%;border-radius:50%;z-index:-1;
+    background:radial-gradient(circle,rgba(255,90,110,.42),transparent 66%)}
+  .brand .mark.sm{filter:drop-shadow(0 3px 10px rgba(255,80,105,.45))}
+
+  /* ── SPLASH ────────────────────────────── */
+  .splash{position:absolute;inset:0;z-index:200;background:var(--bg);display:flex;flex-direction:column;
+    align-items:center;justify-content:center;gap:2px;transition:opacity .5s,visibility .5s}
+  .splash.gone{opacity:0;visibility:hidden}
+  .splash .splash-name{font-size:32px;font-weight:800;letter-spacing:-.03em;margin-top:20px;
+    animation:riseUp .6s .18s both}
+  .splash .splash-tag{font-size:14px;color:var(--muted);animation:riseUp .6s .3s both}
+  .splash .mark{animation:markIn .7s cubic-bezier(.2,1.3,.35,1) both}
+  @keyframes markIn{from{opacity:0;transform:scale(.55)}to{opacity:1;transform:none}}
+  @keyframes riseUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+
+  /* ── INSTALL ───────────────────────────── */
+  .install-row{display:flex;align-items:center;gap:13px;width:100%;margin-top:16px;cursor:pointer;
+    background:var(--surface);border:1.5px solid var(--line);border-radius:16px;padding:14px;
+    font-family:inherit;color:var(--text);text-align:left}
+  .install-row:active{transform:scale(.98)}
+  .install-row>svg{width:22px;height:22px;color:var(--grad-a);flex:none}
+  .install-row span{flex:1;min-width:0}
+  .install-row b{display:block;font-size:14.5px;font-weight:700}
+  .install-row i{display:block;font-style:normal;font-size:12.5px;color:var(--muted);margin-top:2px}
+  .install-row .chev{width:17px;height:17px;color:var(--muted)}
+  .step{display:flex;gap:13px;align-items:flex-start;padding:13px 0;border-bottom:1px solid var(--line)}
+  .step .n{width:26px;height:26px;border-radius:50%;background:var(--surface-2);display:grid;place-items:center;
+    font-size:12.5px;font-weight:800;flex:none;color:var(--grad-a)}
+  .step .st{font-size:14.5px;line-height:1.5}
+  .step .st b{font-weight:700}
+  .step .ic{display:inline-flex;vertical-align:-4px;margin:0 2px}
+  .step .ic svg{width:17px;height:17px}
+  .plat-note{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--line);
+    border-radius:12px;padding:11px 13px;font-size:12.5px;color:var(--muted);margin-top:14px;line-height:1.5}
+
+  .set-row{display:flex;align-items:center;justify-content:space-between;width:100%;background:none;border:none;
+    border-bottom:1px solid var(--line);color:var(--text);font-family:inherit;font-size:15px;padding:15px 2px;cursor:pointer;text-align:left}
+  .set-row:active{opacity:.6}
+  .set-row i{font-style:normal;color:var(--muted);font-size:19px}
+  .set-row em{font-style:normal;color:var(--muted);font-size:13px;margin-left:7px}
+  .set-row.danger{color:var(--nope)}
+  .act-opt{display:flex;align-items:center;gap:13px;width:100%;background:var(--surface);border:1.5px solid var(--line);
+    border-radius:16px;padding:15px;margin-top:10px;cursor:pointer;font-family:inherit;color:var(--text);text-align:left;font-size:15px}
+  .act-opt:active{transform:scale(.98)}
+  .act-opt.danger{color:var(--nope);border-color:rgba(255,75,110,.42)}
+  .act-opt svg{width:19px;height:19px;flex:none}
+  .policy{font-size:14px;line-height:1.65;color:#D9D2E6}
+  .policy h4{font-size:14px;font-weight:800;margin:16px 0 5px;color:var(--text)}
+  .policy ul{margin:6px 0 0 18px} .policy li{margin-bottom:5px}
+
+  :focus-visible{outline:2px solid var(--super);outline-offset:2px}
+  @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+
+  /* ── AUTH ──────────────────────────────── */
+  .auth{padding:0 26px;justify-content:center;overflow-y:auto}
+  .auth-inner{padding:40px 0 30px}
+  .auth h1{font-size:31px;font-weight:800;letter-spacing:-.03em;line-height:1.1}
+  .auth .sub{color:var(--muted);font-size:15px;line-height:1.5;margin-top:10px;max-width:30ch}
+  .seg{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:4px;margin:26px 0 14px}
+  .seg button{flex:1;background:none;border:none;color:var(--muted);font-family:inherit;font-weight:700;
+    font-size:14px;padding:11px;border-radius:10px;cursor:pointer;transition:.18s}
+  .seg button.on{background:var(--surface-2);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.3)}
+  .in-wrap{display:flex;align-items:center;background:var(--surface);border:1.5px solid var(--line);border-radius:14px;padding:0 14px;transition:border-color .2s}
+  .in-wrap:focus-within{border-color:var(--grad-a)}
+  .in-wrap .cc{color:var(--muted);font-size:16px;font-weight:600;padding-right:10px;border-right:1px solid var(--line);margin-right:12px}
+  .in-wrap input{flex:1;background:none;border:none;color:var(--text);font-family:inherit;font-size:16.5px;padding:15px 0}
+  .in-wrap input:focus{outline:none}
+  .in-wrap input::placeholder{color:var(--muted)}
+  .cta{width:100%;border:none;cursor:pointer;font-family:inherit;font-weight:700;font-size:16px;padding:16px;
+    border-radius:30px;background:linear-gradient(135deg,var(--grad-a),var(--grad-b));color:#fff;margin-top:18px;
+    box-shadow:0 10px 26px rgba(255,80,105,.34)}
+  .cta:active{transform:scale(.98)}
+  .cta:disabled{opacity:.4;box-shadow:none}
+  .cta.secondary{background:var(--surface);border:1px solid var(--line);box-shadow:none;color:var(--text)}
+  .legal{color:var(--muted);font-size:11.5px;line-height:1.6;text-align:center;margin-top:18px}
+  .err{color:var(--nope);font-size:13px;margin-top:10px;min-height:18px}
+  .link-btn{background:none;border:none;color:var(--grad-a);font-family:inherit;font-weight:700;font-size:14px;cursor:pointer;padding:8px}
+  .link-btn:disabled{color:var(--muted)}
+  .back-link{background:none;border:none;color:var(--muted);font-family:inherit;font-size:14px;cursor:pointer;
+    display:flex;align-items:center;gap:6px;padding:8px 0;margin-bottom:6px}
+  .back-link svg{width:18px;height:18px}
+
+  .otp-row{display:flex;gap:9px;margin:24px 0 4px}
+  .otp-row input{flex:1;aspect-ratio:1;min-width:0;text-align:center;font-family:inherit;font-size:23px;font-weight:800;
+    background:var(--surface);border:1.5px solid var(--line);border-radius:14px;color:var(--text)}
+  .otp-row input:focus{outline:none;border-color:var(--grad-a);background:var(--surface-2)}
+  .demo-code{background:rgba(67,180,255,.11);border:1px solid rgba(67,180,255,.35);border-radius:12px;
+    padding:11px 14px;font-size:13px;color:#A9DBFF;line-height:1.5;margin-top:14px}
+  .demo-code b{font-size:18px;letter-spacing:.22em;color:#fff;display:block;margin-top:3px}
+
+  /* ── WALLET ────────────────────────────── */
+  .coin-pill{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);
+    border-radius:20px;padding:7px 13px;cursor:pointer;font-weight:800;font-size:14px}
+  .coin-pill:active{transform:scale(.95)}
+  .coin{width:17px;height:17px;border-radius:50%;background:linear-gradient(135deg,#FFD84D,#FFA51F);
+    display:grid;place-items:center;font-size:9px;color:#7A4B00;font-weight:900;flex:none}
+  .balance-card{background:linear-gradient(140deg,#2B1B3F,#3D1F35);border:1px solid var(--line);border-radius:24px;
+    padding:24px;text-align:center;margin-bottom:22px;position:relative;overflow:hidden}
+  .balance-card::after{content:"";position:absolute;top:-60px;right:-40px;width:170px;height:170px;border-radius:50%;
+    background:radial-gradient(circle,rgba(255,168,60,.3),transparent 68%)}
+  .balance-card .lbl2{font-size:11.5px;font-weight:700;letter-spacing:.11em;text-transform:uppercase;color:var(--muted)}
+  .balance-card .bal{display:flex;align-items:center;justify-content:center;gap:10px;margin-top:8px}
+  .balance-card .bal .coin{width:30px;height:30px;font-size:15px}
+  .balance-card .bal b{font-size:42px;font-weight:800;letter-spacing:-.03em}
+  .pack-grid{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+  .pack{background:var(--surface);border:1.5px solid var(--line);border-radius:18px;padding:17px 13px;text-align:center;
+    cursor:pointer;position:relative;transition:.16s;font-family:inherit;color:var(--text)}
+  .pack:active{transform:scale(.96)}
+  .pack.best{border-color:var(--grad-a);background:linear-gradient(160deg,rgba(255,80,105,.13),var(--surface))}
+  .pack .tag{position:absolute;top:-9px;left:50%;transform:translateX(-50%);background:linear-gradient(135deg,var(--grad-a),var(--grad-b));
+    color:#fff;font-size:9.5px;font-weight:800;letter-spacing:.07em;padding:3px 9px;border-radius:8px;white-space:nowrap}
+  .pack .amt{display:flex;align-items:center;justify-content:center;gap:6px;font-size:21px;font-weight:800}
+  .pack .bonus{color:var(--like);font-size:11.5px;font-weight:700;margin-top:3px;min-height:16px}
+  .pack .price{color:var(--muted);font-size:14px;font-weight:600;margin-top:7px}
+  .spend-row{display:flex;align-items:center;gap:13px;padding:13px 0;border-bottom:1px solid var(--line)}
+  .spend-ico{width:38px;height:38px;border-radius:12px;background:var(--surface-2);display:grid;place-items:center;flex:none}
+  .spend-ico svg{width:19px;height:19px}
+  .spend-row .sr-name{font-weight:600;font-size:14.5px}
+  .spend-row .sr-sub{color:var(--muted);font-size:12.5px;margin-top:2px}
+  .spend-cost{margin-left:auto;display:flex;align-items:center;gap:5px;font-weight:800;font-size:14px}
+  .txn{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .txn .tx-amt{margin-left:auto;font-weight:800;display:flex;align-items:center;gap:4px}
+  .txn .tx-amt.plus{color:var(--like)} .txn .tx-amt.minus{color:var(--muted)}
+
+  /* payment sheet */
+  .modal{position:absolute;inset:0;z-index:70;display:none;align-items:flex-end;background:rgba(4,3,8,.72);backdrop-filter:blur(6px)}
+  .modal.on{display:flex;animation:fade .22s}
+  .msheet{width:100%;background:var(--bg);border-radius:26px 26px 0 0;border-top:1px solid var(--line);
+    padding:10px 22px calc(24px + env(safe-area-inset-bottom));animation:up .3s cubic-bezier(.19,1,.22,1);max-height:88%;overflow-y:auto}
+  @keyframes up{from{transform:translateY(100%)}to{transform:none}}
+  .grip{width:38px;height:4px;border-radius:2px;background:var(--line);margin:0 auto 16px}
+  .msheet h3{font-size:20px;font-weight:800;letter-spacing:-.02em}
+  .msheet .msub{color:var(--muted);font-size:13.5px;margin-top:5px;line-height:1.5}
+  .pay-opt{display:flex;align-items:center;gap:13px;width:100%;background:var(--surface);border:1.5px solid var(--line);
+    border-radius:16px;padding:15px;margin-top:11px;cursor:pointer;font-family:inherit;color:var(--text);text-align:left}
+  .pay-opt.sel{border-color:var(--grad-a);background:linear-gradient(150deg,rgba(255,80,105,.1),var(--surface))}
+  .pay-opt .po-ico{width:40px;height:28px;border-radius:7px;display:grid;place-items:center;background:var(--surface-2);flex:none;font-size:15px;font-weight:800}
+  .pay-opt .po-name{font-weight:700;font-size:15px}
+  .pay-opt .po-sub{color:var(--muted);font-size:12px;margin-top:2px}
+  .pay-opt .po-check{margin-left:auto;width:21px;height:21px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;flex:none}
+  .pay-opt.sel .po-check{border-color:var(--grad-a);background:var(--grad-a)}
+  .pay-opt .po-check svg{width:11px;height:11px;opacity:0}
+  .pay-opt.sel .po-check svg{opacity:1}
+  .secure-note{display:flex;gap:8px;color:var(--muted);font-size:11.5px;line-height:1.5;margin-top:16px;align-items:flex-start}
+  .secure-note svg{width:14px;height:14px;flex:none;margin-top:1px}
+  .buy-success{text-align:center;padding:26px 0 8px}
+  .buy-success .bs-ico{font-size:52px;animation:pop .45s cubic-bezier(.2,1.5,.4,1)}
+  @keyframes pop{from{transform:scale(.3);opacity:0}to{transform:none;opacity:1}}
+  .buy-success h3{margin-top:12px;font-size:23px}
+
+  /* live gifts */
+  .gift-btn{width:48px;height:48px;border-radius:50%;border:none;flex:none;cursor:pointer;display:grid;place-items:center;
+    background:linear-gradient(135deg,#FFD84D,#FF9A1F);color:#7A4B00}
+  .gift-btn:active{transform:scale(.85)}
+  .gift-btn svg{width:23px;height:23px}
+  .gift-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+  .gift{background:var(--surface);border:1.5px solid var(--line);border-radius:16px;padding:12px 6px;text-align:center;
+    cursor:pointer;font-family:inherit;color:var(--text)}
+  .gift:active{transform:scale(.94)}
+  .gift .g-emo{font-size:27px}
+  .gift .g-name{font-size:10.5px;color:var(--muted);margin-top:4px}
+  .gift .g-cost{display:flex;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:800;margin-top:3px}
+  .gift .g-cost .coin{width:12px;height:12px;font-size:7px}
+  .big-gift{position:absolute;left:50%;top:46%;transform:translate(-50%,-50%);font-size:82px;z-index:8;pointer-events:none;animation:giftpop 2s ease-out forwards}
+  @keyframes giftpop{0%{opacity:0;transform:translate(-50%,-50%) scale(.2)}18%{opacity:1;transform:translate(-50%,-50%) scale(1.15)}70%{opacity:1;transform:translate(-50%,-50%) scale(1)}100%{opacity:0;transform:translate(-50%,-160%) scale(.85)}}
+  .toast{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(90px + env(safe-area-inset-bottom));
+    background:rgba(20,16,28,.95);border:1px solid var(--line);color:var(--text);font-size:13.5px;font-weight:600;
+    padding:11px 18px;border-radius:24px;z-index:90;animation:toastin .28s;white-space:nowrap;max-width:88%;
+    pointer-events:none;overflow:hidden;text-overflow:ellipsis}
+  @keyframes toastin{from{opacity:0;transform:translateX(-50%) translateY(10px)}to{opacity:1;transform:translateX(-50%)}}
+
+  /* ── LIVE LIST ─────────────────────────── */
+  .live-top{display:flex;align-items:center;justify-content:space-between;margin:8px 0 16px}
+  .live-top h1{margin:0}
+  .golive-btn{display:flex;align-items:center;gap:7px;border:none;cursor:pointer;
+    background:linear-gradient(135deg,var(--grad-a),var(--grad-b));color:#fff;font-family:inherit;
+    font-weight:700;font-size:14px;padding:10px 16px;border-radius:24px;box-shadow:0 6px 18px rgba(255,80,105,.4)}
+  .golive-btn:active{transform:scale(.95)}
+  .golive-btn svg{width:18px;height:18px}
+  .live-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding-bottom:24px}
+  .live-tile{position:relative;aspect-ratio:3/4;border-radius:20px;overflow:hidden;cursor:pointer;background:var(--surface)}
+  .live-tile svg{width:100%;height:100%;display:block;transition:transform .4s}
+  .live-tile:active svg{transform:scale(1.04)}
+  .live-tile .lt-scrim{position:absolute;inset:0;background:linear-gradient(to top,rgba(8,6,12,.9),transparent 55%)}
+  .live-tile .lt-badge{position:absolute;top:10px;left:10px;display:flex;align-items:center;gap:5px;
+    background:var(--nope);color:#fff;font-size:10px;font-weight:800;letter-spacing:.06em;padding:4px 8px;border-radius:6px}
+  .live-tile .lt-view{position:absolute;top:10px;right:10px;display:flex;align-items:center;gap:4px;
+    background:rgba(0,0,0,.45);backdrop-filter:blur(4px);color:#fff;font-size:11px;font-weight:600;padding:4px 8px;border-radius:12px}
+  .live-tile .lt-view svg{width:11px;height:11px}
+  .live-tile .lt-info{position:absolute;left:12px;right:12px;bottom:12px}
+  .live-tile .lt-name{font-weight:700;font-size:15px;display:flex;align-items:center;gap:5px}
+  .live-tile .lt-topic{font-size:12px;color:#D8D0E4;margin-top:2px;line-height:1.3;
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .live-dot{width:6px;height:6px;border-radius:50%;background:#fff;animation:blink 1.3s infinite}
+  @keyframes blink{50%{opacity:.3}}
+
+  /* ── STREAM VIEWER ─────────────────────── */
+  #s-stream{background:#000}
+  .stream-stage{position:relative;flex:1;overflow:hidden;background:#0A0710;display:flex}
+  .stream-stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#0A0710;display:none;transform:scaleX(-1)}
+  .stream-stage.camera video{display:block}
+  .stream-avatar{position:absolute;inset:0}
+  .stream-avatar svg{width:100%;height:100%;object-fit:cover;animation:kenburns 18s ease-in-out infinite alternate}
+  .stream-stage.camera .stream-avatar{display:none}
+  @keyframes kenburns{from{transform:scale(1.05) translateY(0)}to{transform:scale(1.18) translateY(-3%)}}
+  .stream-scrim{position:absolute;inset:0;background:linear-gradient(to top,rgba(6,4,10,.85) 6%,transparent 34%,transparent 74%,rgba(6,4,10,.5))}
+
+  .stream-topbar{position:absolute;top:calc(12px + env(safe-area-inset-top));left:12px;right:12px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;z-index:5}
+  .streamer-pill{display:flex;align-items:center;gap:8px;background:rgba(0,0,0,.4);backdrop-filter:blur(8px);border-radius:30px;padding:5px 5px 5px 6px;min-width:0;flex:0 1 auto;overflow:hidden}
+  .sp-av{width:34px;height:34px;border-radius:50%;overflow:hidden;flex:none}
+  .sp-av svg{width:100%;height:100%}
+  .sp-meta{line-height:1.1;min-width:0;overflow:hidden}
+  .sp-meta b{font-size:13px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sp-meta span{font-size:10.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+  .sp-follow{border:none;background:var(--grad-a);color:#fff;font-family:inherit;font-weight:700;font-size:12px;padding:6px 13px;border-radius:20px;cursor:pointer}
+  .sp-follow.following{background:rgba(255,255,255,.18)}
+  .stream-right{display:flex;align-items:center;gap:6px;flex:none}
+  .live-badge{display:flex;align-items:center;gap:5px;background:var(--nope);color:#fff;font-size:11px;font-weight:800;letter-spacing:.06em;padding:5px 8px;border-radius:7px;flex:none}
+  .viewer-count{display:flex;align-items:center;gap:4px;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);color:#fff;font-size:12px;font-weight:600;padding:5px 8px;border-radius:14px;flex:none}
+  .stream-x{width:30px;height:30px;flex:none;border-radius:50%;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);border:none;color:#fff;cursor:pointer;display:grid;place-items:center}
+  .stream-x svg{width:18px;height:18px}
+
+  .stream-comments{position:absolute;left:12px;right:64px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:4;display:flex;flex-direction:column;gap:7px;max-height:44%;overflow:hidden;-webkit-mask-image:linear-gradient(to top,#000 68%,transparent);mask-image:linear-gradient(to top,#000 68%,transparent)}
+  .cmt{display:flex;align-items:flex-start;gap:8px;animation:slidein .3s ease}
+  @keyframes slidein{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+  .cmt .cmt-av{width:26px;height:26px;border-radius:50%;overflow:hidden;flex:none;background:var(--surface-2)}
+  .cmt .cmt-av svg{width:100%;height:100%}
+  .cmt .cmt-body{font-size:13.5px;line-height:1.35;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+  .cmt .cmt-body b{color:#FFD0DA;margin-right:5px;font-weight:700}
+  .cmt.host .cmt-body{background:linear-gradient(135deg,var(--grad-a),var(--grad-b));padding:6px 11px;border-radius:14px;border-bottom-left-radius:5px}
+  .cmt.host .cmt-body b{color:#fff}
+  .cmt.joined .cmt-body{color:var(--muted);font-style:italic;font-size:12.5px}
+
+  .heart-layer{position:absolute;right:16px;bottom:80px;width:60px;height:60%;pointer-events:none;z-index:6}
+  .fly-heart{position:absolute;bottom:0;font-size:26px;animation:fly 2.4s ease-out forwards}
+  @keyframes fly{0%{opacity:0;transform:translateY(0) scale(.5)}12%{opacity:1}100%{opacity:0;transform:translateY(-58vh) translateX(var(--dx,0)) scale(1.2) rotate(var(--r,0))}}
+
+  .stream-bar{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;gap:9px;z-index:7}
+  .stream-bar input{flex:1;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.2);border-radius:24px;padding:12px 16px;color:#fff;font-family:inherit;font-size:14.5px}
+  .stream-bar input::placeholder{color:rgba(255,255,255,.6)}
+  .stream-bar input:focus{outline:none;border-color:var(--grad-a)}
+  .stream-heart{width:48px;height:48px;border-radius:50%;border:none;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);color:var(--nope);cursor:pointer;flex:none;display:grid;place-items:center}
+  .stream-heart:active{transform:scale(.85)}
+  .stream-heart svg{width:24px;height:24px}
+
+  .host-bar{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:14px;z-index:7;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);border-radius:24px;padding:10px 16px}
+  .host-stat{display:flex;flex-direction:column;line-height:1.1}
+  .host-stat b{font-size:17px;font-weight:800}
+  .host-stat span{font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.05em}
+  .end-live{margin-left:auto;border:none;background:var(--nope);color:#fff;font-family:inherit;font-weight:700;font-size:14px;padding:10px 22px;border-radius:22px;cursor:pointer}
+  .end-live:active{transform:scale(.95)}
+  .cam-note{position:absolute;top:50%;left:0;right:0;transform:translateY(-50%);text-align:center;color:var(--muted);font-size:13px;padding:0 40px;line-height:1.5;z-index:3}
+</style>
+
+<div class="phone">
+  <!-- TOP BAR -->
+  <div class="topbar" id="topbar">
+    <div class="brand">
+      <span class="mark sm" id="brand-mark"></span>
+      Spark
+    </div>
+    <div style="display:flex;align-items:center;gap:9px">
+      <button class="coin-pill" id="coin-pill"><span class="coin">◆</span><span id="coin-bal">0</span></button>
+      <button class="icon-btn" id="filter-btn" aria-label="Filters">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- DISCOVER -->
+  <section class="screen" id="s-discover">
+    <div class="deck-wrap" id="deck"></div>
+    <div class="actions">
+      <button class="act sm rewind" id="a-rewind" aria-label="Rewind"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 4v6h6"/><path d="M3 10a9 9 0 109-6"/></svg></button>
+      <button class="act lg nope" id="a-nope" aria-label="Nope"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="act sm super" id="a-super" aria-label="Super like"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.5 6.5L21 9l-5 4 1.5 7L12 16l-5.5 4L8 13 3 9l6.5-.5z"/></svg></button>
+      <button class="act lg like" id="a-like" aria-label="Like"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.5-9.5-9C1 9 2.5 5.5 6 5.5c2 0 3.2 1.2 4 2.3.8-1.1 2-2.3 4-2.3 3.5 0 5 3.5 3.5 6.5C19 16.5 12 21 12 21z"/></svg></button>
+      <button class="act sm boost" id="a-boost" aria-label="Boost"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h7l-2 8 9-12h-7z"/></svg></button>
+    </div>
+  </section>
+
+  <!-- MATCHES + MESSAGES -->
+  <section class="screen list-screen" id="s-matches">
+    <h1>Matches</h1>
+    <div class="subhead" id="nm-head" hidden>New matches</div>
+    <div class="newmatch-row" id="newmatch-row"></div>
+    <div class="subhead">Messages</div>
+    <div id="msg-list"></div>
+  </section>
+
+  <!-- LIVE LIST -->
+  <section class="screen list-screen" id="s-live">
+    <div class="live-top">
+      <h1>Live now</h1>
+      <button class="golive-btn" id="golive-btn">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="10" r="3.4"/><path d="M4 20c0-3.3 3.6-5 8-5s8 1.7 8 5"/></svg>
+        Go Live
+      </button>
+    </div>
+    <div class="live-grid" id="live-grid"></div>
+  </section>
+
+  <!-- STREAM VIEWER (also used for Go Live) -->
+  <section class="screen" id="s-stream">
+    <div class="stream-stage" id="stream-stage">
+      <video id="stream-video" playsinline autoplay muted></video>
+      <div class="stream-avatar" id="stream-avatar"></div>
+      <div class="stream-scrim"></div>
+
+      <div class="stream-topbar">
+        <div class="streamer-pill" id="streamer-pill">
+          <div class="sp-av" id="sp-av"></div>
+          <div class="sp-meta"><b id="sp-name"></b><span id="sp-followers"></span></div>
+          <button class="sp-follow" id="sp-follow">Follow</button>
+        </div>
+        <div class="stream-right">
+          <div class="live-badge"><span class="live-dot"></span>LIVE</div>
+          <div class="viewer-count"><svg viewBox="0 0 24 24" fill="currentColor" width="12" height="12"><path d="M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7zm0 11a4 4 0 110-8 4 4 0 010 8z"/></svg><span id="viewer-num">0</span></div>
+          <button class="stream-x" id="stream-report" aria-label="Report stream"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 21V4h13l-2 4 2 4H5"/></svg></button>
+          <button class="stream-x" id="stream-x" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+        </div>
+      </div>
+
+      <div class="stream-comments" id="stream-comments"></div>
+      <div class="heart-layer" id="heart-layer"></div>
+
+      <div class="stream-bar" id="stream-bar">
+        <input id="stream-input" placeholder="Add a comment…" maxlength="160" autocomplete="off">
+        <button class="gift-btn" id="stream-gift" aria-label="Send gift"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 8h-2.2a3 3 0 00-.8-4.2A3 3 0 0012 4a3 3 0 00-5-.2A3 3 0 006.2 8H4a1 1 0 00-1 1v3h9V8h0v4h9V9a1 1 0 00-1-1zM4 14v6a1 1 0 001 1h6v-7H4zm9 7h6a1 1 0 001-1v-6h-7v7z"/></svg></button>
+        <button class="stream-heart" id="stream-heart" aria-label="Send heart"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.5-9.5-9C1 9 2.5 5.5 6 5.5c2 0 3.2 1.2 4 2.3.8-1.1 2-2.3 4-2.3 3.5 0 5 3.5 3.5 6.5C19 16.5 12 21 12 21z"/></svg></button>
+      </div>
+
+      <div class="host-bar" id="host-bar" hidden>
+        <div class="host-stat"><b id="host-viewers">0</b><span>viewers</span></div>
+        <div class="host-stat"><b id="host-hearts">0</b><span>hearts</span></div>
+        <button class="end-live" id="end-live">End</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- CHAT -->
+  <section class="screen" id="s-chat">
+    <div class="chat-head">
+      <button class="back" id="chat-back" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <div class="msg-av" id="chat-av"></div>
+      <div><div class="cn" id="chat-name"></div><div class="cs">Online now</div></div>
+    </div>
+    <div class="thread" id="thread"></div>
+    <div class="composer">
+      <input id="chat-input" placeholder="Message…" maxlength="240" autocomplete="off">
+      <button class="send" id="chat-send" aria-label="Send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4z"/></svg></button>
+    </div>
+  </section>
+
+  <!-- PROFILE (self) -->
+  <section class="screen list-screen" id="s-me">
+    <div style="text-align:center;padding:24px 0 6px">
+      <div style="width:120px;height:120px;border-radius:50%;overflow:hidden;margin:0 auto;border:3px solid var(--grad-a)" id="me-av"></div>
+      <h1 style="margin:14px 0 2px" id="me-title">You, 28</h1>
+      <p style="color:var(--muted);font-size:14px" id="me-account">Winchester</p>
+    </div>
+
+    <button class="pay-opt" id="me-wallet" style="margin-top:14px">
+      <div class="po-ico" style="background:linear-gradient(135deg,#FFD84D,#FFA51F);color:#7A4B00">◆</div>
+      <div><div class="po-name">Spark Coins</div><div class="po-sub" id="me-bal-sub">0 coins · tap to recharge</div></div>
+      <div style="margin-left:auto;color:var(--muted)">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+      </div>
+    </button>
+
+    <button class="pay-opt" id="me-install" style="margin-top:11px">
+      <div class="po-ico" style="background:var(--surface-2);color:var(--grad-a)">
+        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+      </div>
+      <div><div class="po-name">Install Spark</div><div class="po-sub">Add the app to your home screen</div></div>
+      <div style="margin-left:auto;color:var(--muted)">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+      </div>
+    </button>
+
+    <div class="qa" style="margin-top:16px"><div class="q">Your bio</div><div class="a" style="font-weight:500;font-size:15px;line-height:1.5">Add a line about yourself so matches have something to open with.</div></div>
+    <div class="sect"><div class="lbl">Safety &amp; account</div>
+      <button class="set-row" id="set-guidelines"><span>Community guidelines</span><i>›</i></button>
+      <button class="set-row" id="set-blocked"><span>Blocked people <em id="blocked-n">0</em></span><i>›</i></button>
+      <button class="set-row" id="set-privacy"><span>Privacy policy</span><i>›</i></button>
+      <button class="set-row" id="set-terms"><span>Terms of service</span><i>›</i></button>
+      <button class="set-row danger" id="set-delete"><span>Delete my account</span><i>›</i></button>
+    </div>
+    <button class="cta secondary" id="signout-btn" style="margin-top:6px">Sign out</button>
+    <p style="text-align:center;color:var(--muted);font-size:12px;margin-top:20px">Spark · prototype build</p>
+  </section>
+
+  <!-- SIGN IN -->
+  <section class="screen on auth" id="s-auth">
+    <div class="auth-inner">
+      <div class="mark lg" id="auth-mark"></div>
+      <h1>Get started</h1>
+      <p class="sub">Sign in with your email or phone number. We'll send you a code to confirm it's you.</p>
+      <div class="seg" id="auth-seg">
+        <button class="on" data-method="email">Email</button>
+        <button data-method="phone">Phone</button>
+      </div>
+      <div class="in-wrap" id="auth-inwrap">
+        <span class="cc" id="auth-cc" hidden>+44</span>
+        <input id="auth-input" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com">
+      </div>
+      <div class="err" id="auth-err"></div>
+      <button class="cta" id="auth-continue">Continue</button>
+      <button class="install-row" id="install-row">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4"/><path d="M4 17v2a2 2 0 002 2h12a2 2 0 002-2v-2"/></svg>
+        <span><b>Install Spark on your phone</b><i id="install-sub">Add it to your home screen</i></span>
+        <svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18l6-6-6-6"/></svg>
+      </button>
+      <p class="legal">By continuing you agree to Spark's Terms and Privacy Policy.<br>You must be 18 or over to use Spark.</p>
+    </div>
+  </section>
+
+  <!-- VERIFY CODE -->
+  <section class="screen auth" id="s-otp">
+    <div class="auth-inner">
+      <button class="back-link" id="otp-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>Back</button>
+      <h1>Enter your code</h1>
+      <p class="sub">We sent a 6-digit code to <b id="otp-dest" style="color:var(--text)"></b></p>
+      <div class="otp-row" id="otp-row">
+        <input inputmode="numeric" maxlength="1" autocomplete="one-time-code"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1"><input inputmode="numeric" maxlength="1">
+      </div>
+      <div class="err" id="otp-err"></div>
+      <div class="demo-code">Demo build — no real message is sent. Your code is:<b id="otp-demo"></b></div>
+      <button class="cta" id="otp-verify">Verify</button>
+      <div style="text-align:center"><button class="link-btn" id="otp-resend">Resend code</button></div>
+    </div>
+  </section>
+
+  <!-- PROFILE SETUP -->
+  <section class="screen auth" id="s-setup">
+    <div class="auth-inner">
+      <h1>About you</h1>
+      <p class="sub">This is what people see first. You can change it later.</p>
+      <div style="margin-top:24px">
+        <div class="lbl" style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">First name</div>
+        <div class="in-wrap"><input id="su-name" maxlength="20" placeholder="Alex" autocomplete="given-name"></div>
+      </div>
+      <div style="margin-top:16px">
+        <div class="lbl" style="font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px">Age</div>
+        <div class="in-wrap"><input id="su-age" inputmode="numeric" maxlength="2" placeholder="28"></div>
+      </div>
+      <div class="err" id="su-err"></div>
+      <button class="cta" id="su-done">Start swiping</button>
+    </div>
+  </section>
+
+  <!-- WALLET -->
+  <section class="screen list-screen" id="s-wallet">
+    <button class="back-link" id="wallet-back" style="margin-top:8px"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg>Back</button>
+    <div class="balance-card">
+      <div class="lbl2">Your balance</div>
+      <div class="bal"><span class="coin">◆</span><b id="wallet-bal">0</b></div>
+      <div style="color:var(--muted);font-size:13px;margin-top:4px">Spark Coins</div>
+    </div>
+
+    <div class="subhead">Recharge</div>
+    <div class="pack-grid" id="pack-grid"></div>
+
+    <div class="subhead" style="margin-top:26px">What coins are for</div>
+    <div id="spend-list"></div>
+
+    <div class="subhead" style="margin-top:26px">History</div>
+    <div id="txn-list"></div>
+    <div style="height:30px"></div>
+  </section>
+
+  <!-- PAYMENT SHEET -->
+  <div class="modal" id="pay-modal">
+    <div class="msheet" id="pay-sheet"></div>
+  </div>
+
+  <!-- INSTALL SHEET -->
+  <div class="modal" id="install-modal">
+    <div class="msheet" id="install-sheet"></div>
+  </div>
+
+  <!-- GENERIC ACTION SHEET (report / block / delete) -->
+  <div class="modal" id="action-modal">
+    <div class="msheet" id="action-sheet"></div>
+  </div>
+
+  <!-- SPLASH -->
+  <div class="splash" id="splash">
+    <div class="mark xl" id="splash-mark"></div>
+    <div class="splash-name">Spark</div>
+    <div class="splash-tag">Find your spark</div>
+  </div>
+
+  <!-- GIFT SHEET -->
+  <div class="modal" id="gift-modal">
+    <div class="msheet" id="gift-sheet"></div>
+  </div>
+
+  <!-- BOTTOM NAV -->
+  <nav class="nav" id="nav">
+    <button class="active" data-screen="discover" id="n-discover">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-4.5-9.5-9C1 9 2.5 5.5 6 5.5c2 0 3.2 1.2 4 2.3.8-1.1 2-2.3 4-2.3 3.5 0 5 3.5 3.5 6.5C19 16.5 12 21 12 21z"/></svg>Discover
+    </button>
+    <button data-screen="live" id="n-live">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3.2"/><path d="M6.3 6.3a8 8 0 000 11.4M17.7 6.3a8 8 0 010 11.4M3.5 3.5a12 12 0 000 17M20.5 3.5a12 12 0 010 17"/></svg>Live
+    </button>
+    <button data-screen="matches" id="n-matches">
+      <span class="badge" id="nav-badge" hidden>0</span>
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.5 8.5 0 01-8.5 8.5A8.4 8.4 0 018 19l-5 1 1-4.5A8.5 8.5 0 1121 11.5z"/></svg>Matches
+    </button>
+    <button data-screen="me" id="n-me">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/></svg>Profile
+    </button>
+  </nav>
+
+  <!-- MATCH OVERLAY -->
+  <div class="overlay" id="overlay">
+    <h1>It's a match!</h1>
+    <div class="subt" id="ov-sub"></div>
+    <div class="avs"><div class="av" id="ov-me"></div><div class="av" id="ov-them"></div></div>
+    <div class="ov-actions">
+      <button class="ov-btn primary" id="ov-message">Send a message</button>
+      <button class="ov-btn ghost" id="ov-keep">Keep swiping</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ─────────── PEOPLE ─────────── */
+const PROMPT_Q = "Two truths and a lie";
+const PEOPLE = [
+  { id:'maya', name:'Maya', age:27, dist:2, job:'Illustrator', city:'Winchester', verified:true,
+    bio:"Draw for a living, overwater every plant I own, will beat you at Mario Kart.",
+    interests:['Art','Hiking','Vinyl','Dogs','Matcha'],
+    prompt:"I flew a plane once, I hate coriander, I've read every Discworld book",
+    voice:"warm, witty, playful, quick with a joke, asks follow-ups",
+    art:{sk:'#F0C8A8', hr:'#3A2E28', bg1:'#FF7A9C', bg2:'#FFB86B', style:'bob'},
+    fallback:["ok Mario Kart is non-negotiable, which character","the coriander one is true. it tastes like soap and I won't be argued with 🌿"] },
+
+  { id:'leo', name:'Leo', age:31, dist:5, job:'Chef', city:'Southampton', verified:false,
+    bio:"I cook for a living so on dates I just want someone else to feed me. Fair trade?",
+    interests:['Cooking','Cycling','Jazz','Travel','Wine'],
+    prompt:"I've broken 3 bones cycling, I can't swim, I once cooked for a celebrity",
+    voice:"charming, easygoing, foodie, low-key confident",
+    art:{sk:'#C89060', hr:'#1A1410', bg1:'#43B4FF', bg2:'#8B5CF6', style:'short'},
+    fallback:["what's the last genuinely good thing you ate","the swimming one's true, tragically. I sink like a knife 🔪"] },
+
+  { id:'sana', name:'Sana', age:26, dist:1, job:'Architect', city:'Winchester', verified:true,
+    bio:"Building things that outlast me. Sea swimmer year-round, crossword devotee, terrible at small talk so let's skip it.",
+    interests:['Design','Sea swimming','Coffee','Books','Film'],
+    prompt:"I swim in the sea in January, I've never seen Star Wars, I speak 4 languages",
+    voice:"sharp, dry humour, curious, cuts to the interesting stuff fast",
+    art:{sk:'#8D5A3C', hr:'#141414', bg1:'#28E0A6', bg2:'#43B4FF', style:'long'},
+    fallback:["skip the small talk — what's something you've changed your mind about lately","January swimming builds character. or hypothermia. jury's out ❄️"] },
+
+  { id:'noah', name:'Noah', age:29, dist:8, job:'Music teacher', city:'Basingstoke', verified:false,
+    bio:"Teach kids guitar, gig on weekends. Looking for someone to be pleasantly quiet with.",
+    interests:['Guitar','Vinyl','Coffee','Climbing','Cats'],
+    prompt:"I've toured in a band, I'm scared of birds, I make a great negroni",
+    voice:"gentle, thoughtful, a bit shy, warms up quickly",
+    art:{sk:'#E8B890', hr:'#4A3520', bg1:'#8B5CF6', bg2:'#FF5069', style:'curly'},
+    fallback:["do you play anything? or want to be taught badly","the bird thing is real. pigeons are tiny dinosaurs and I don't trust them 🐦"] },
+
+  { id:'iris', name:'Iris', age:30, dist:3, job:'Doctor', city:'Winchester', verified:true,
+    bio:"A&E doctor, so I'm calm in a crisis and useless at deciding where to eat. Runner, reader, chronic over-orderer of books.",
+    interests:['Running','Books','Baking','Travel','Podcasts'],
+    prompt:"I've run 3 marathons, I faint at horror films, I've delivered 40 babies",
+    voice:"grounded, funny, kind, a little sleep-deprived",
+    art:{sk:'#F0D0B0', hr:'#8A5A2A', bg1:'#FF5069', bg2:'#FFB86B', style:'bob'},
+    fallback:["you decide dinner. I'm serious, I cannot be trusted","the horror film faint is real and deeply embarrassing for a doctor 😳"] },
+
+  { id:'theo', name:'Theo', age:33, dist:6, job:'Carpenter', city:'Romsey', verified:false,
+    bio:"Make furniture with my hands. Big dog, small van, always up for a proper walk somewhere with no phone signal.",
+    interests:['Woodwork','Hiking','Dogs','Camping','Ale'],
+    prompt:"I built my own house, I've never had a coffee, I can juggle",
+    voice:"steady, warm, understated, dry wit",
+    art:{sk:'#B87848', hr:'#2A1E14', bg1:'#28E0A6', bg2:'#FFB86B', style:'short'},
+    fallback:["what's the furthest you've walked just to see something","never had a coffee in my life. tea man. it's a whole personality 🍵"] },
+];
+
+/* ─────────── AVATAR PORTRAITS (illustrated, not real photos) ─────────── */
+function avatar(p, full){
+  const a = p.art, id = p.id + (full?'F':'');
+  const hair = {
+    bob:`<path d="M110 168 q-58 4-58 -60 q0-72 98-72 q98 0 98 72 q0 64 -58 60 q6-58-40-58 q-46 0-40 58z" fill="${a.hr}"/>`,
+    long:`<path d="M108 172 q-70 0-70-70 q0-74 92-74 q92 0 92 74 q0 70-70 70 l0-46 q-22 8-44 0z" fill="${a.hr}"/><rect x="52" y="130" width="20" height="90" rx="10" fill="${a.hr}"/><rect x="188" y="130" width="20" height="90" rx="10" fill="${a.hr}"/>`,
+    short:`<path d="M116 96 q-56-24-56 24 q-4 20 8 30 q-4-46 48-46 q52 0 48 46 q12-10 8-30 q0-48-56-24z" fill="${a.hr}"/>`,
+    curly:`<g fill="${a.hr}"><circle cx="80" cy="90" r="24"/><circle cx="110" cy="72" r="26"/><circle cx="146" cy="72" r="26"/><circle cx="176" cy="92" r="24"/><circle cx="66" cy="118" r="20"/><circle cx="190" cy="118" r="20"/></g>`,
+  }[a.style] || '';
+  return `<svg viewBox="0 0 260 300" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs>
+      <linearGradient id="bg-${id}" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="${a.bg1}"/><stop offset="1" stop-color="${a.bg2}"/>
+      </linearGradient>
+      <radialGradient id="gl-${id}" cx="50%" cy="34%" r="60%">
+        <stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      </radialGradient>
+    </defs>
+    <rect width="260" height="300" fill="url(#bg-${id})"/>
+    <circle cx="130" cy="120" r="150" fill="url(#gl-${id})"/>
+    <!-- shoulders -->
+    <path d="M40 300 q0-70 90-70 q90 0 90 70 z" fill="rgba(255,255,255,.16)"/>
+    <!-- neck -->
+    <rect x="112" y="186" width="36" height="46" rx="16" fill="${a.sk}"/>
+    <rect x="112" y="186" width="36" height="18" fill="rgba(0,0,0,.08)"/>
+    <!-- head -->
+    <ellipse cx="130" cy="140" rx="52" ry="58" fill="${a.sk}"/>
+    <!-- ears -->
+    <circle cx="80" cy="142" r="11" fill="${a.sk}"/><circle cx="180" cy="142" r="11" fill="${a.sk}"/>
+    ${hair}
+    <!-- brows -->
+    <path d="M104 126 q10-6 20 0" stroke="rgba(0,0,0,.4)" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <path d="M136 126 q10-6 20 0" stroke="rgba(0,0,0,.4)" stroke-width="3" fill="none" stroke-linecap="round"/>
+    <!-- eyes -->
+    <ellipse cx="114" cy="140" rx="6" ry="7" fill="#2A211C"/><ellipse cx="146" cy="140" rx="6" ry="7" fill="#2A211C"/>
+    <circle cx="116" cy="138" r="2" fill="#fff"/><circle cx="148" cy="138" r="2" fill="#fff"/>
+    <!-- nose -->
+    <path d="M130 146 l-4 12 q4 4 8 0" stroke="rgba(0,0,0,.18)" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+    <!-- smile -->
+    <path d="M116 168 q14 12 28 0" stroke="#B5484A" stroke-width="3.5" fill="none" stroke-linecap="round"/>
+    <ellipse cx="106" cy="160" rx="8" ry="5" fill="#fff" opacity=".14"/>
+    <ellipse cx="154" cy="160" rx="8" ry="5" fill="#fff" opacity=".14"/>
+  </svg>`;
+}
+
+/* ─────────── STATE ─────────── */
+const $ = id => document.getElementById(id);
+let queue = [...PEOPLE];
+let history = [];            // for rewind: {person}
+let matches = [];           // {person, messages:[], unread, isNew}
+let openChat = null;
+let busy = false;
+
+$('me-av').innerHTML = avatar({id:'me',art:{sk:'#EAC29A',hr:'#5A3A1E',bg1:'#8B5CF6',bg2:'#43B4FF',style:'short'}}, true);
+$('ov-me').innerHTML = avatar({id:'me2',art:{sk:'#EAC29A',hr:'#5A3A1E',bg1:'#8B5CF6',bg2:'#43B4FF',style:'short'}});
+
+/* ─────────── NAV ─────────── */
+const AUTH_SCREENS=['auth','otp','setup'];
+function go(screen){
+  if(screen!=='stream' && liveState) stopLive();
+  const isAuth=AUTH_SCREENS.includes(screen);
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('on'));
+  $('s-'+screen).classList.add('on');
+  document.querySelectorAll('.nav button[data-screen]').forEach(b=>
+    b.classList.toggle('active', b.dataset.screen===screen));
+  $('topbar').style.display = screen==='discover' ? 'flex':'none';
+  $('nav').style.display = (isAuth||screen==='chat'||screen==='stream'||screen==='wallet') ? 'none':'flex';
+  if(screen==='matches') renderMatches();
+  if(screen==='live') renderLive();
+  if(screen==='wallet') renderWallet();
+}
+document.querySelectorAll('.nav button[data-screen]').forEach(b=>
+  b.onclick=()=>go(b.dataset.screen));
+
+/* ─────────── DECK ─────────── */
+function renderDeck(){
+  const deck = $('deck');
+  deck.innerHTML='';
+  if(!queue.length){
+    deck.innerHTML=`<div class="deck-empty">
+      <div style="font-size:40px">✨</div>
+      <div class="big">You're all caught up</div>
+      <p>No more people nearby right now. Check back soon or widen your distance in filters.</p>
+    </div>`;
+    return;
+  }
+  queue.slice(0,3).reverse().forEach((p,i,arr)=>{
+    const depth = arr.length-1-i;
+    const el=document.createElement('article');
+    el.className='card';
+    el.style.transform=`scale(${1-depth*.04}) translateY(${depth*-10}px)`;
+    el.style.zIndex=10-depth;
+    el.innerHTML=`
+      <div class="photo">${avatar(p)}</div>
+      <div class="scrim"></div>
+      ${depth===0?`<button class="expand-hint" data-expand="${p.id}" aria-label="View ${p.name}'s profile"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 15l-6-6-6 6"/></svg></button>`:''}
+      <div class="stamp like">LIKE</div><div class="stamp nope">NOPE</div><div class="stamp sup">SUPER</div>
+      <div class="card-info">
+        <div class="nm">
+          <h2>${p.name} <span>${p.age}</span></h2>
+          ${p.verified?'<span class="verified"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg></span>':''}
+        </div>
+        <div class="meta">${p.job}<span class="dot"></span>${p.dist} mi away</div>
+        <div class="bio">${p.bio}</div>
+        <div class="chips">${p.interests.slice(0,4).map(t=>`<span class="chip">${t}</span>`).join('')}</div>
+      </div>`;
+    deck.appendChild(el);
+    if(depth===0){ el.dataset.top='1'; makeDraggable(el); el.querySelector('[data-expand]').onclick=e=>{e.stopPropagation();openProfile(p);}; }
+  });
+}
+
+function makeDraggable(el){
+  let sx=0,sy=0,dx=0,dy=0,down=false,moved=false;
+  const like=el.querySelector('.stamp.like'), nope=el.querySelector('.stamp.nope'), sup=el.querySelector('.stamp.sup');
+  el.addEventListener('pointerdown',e=>{
+    // don't start a drag (or capture the pointer) when the tap begins on a control —
+    // capturing here would swallow the button's click entirely
+    if(e.target.closest('[data-expand]')) return;
+    down=true;moved=false;sx=e.clientX;sy=e.clientY;el.setPointerCapture(e.pointerId);el.classList.add('dragging');});
+  el.addEventListener('pointermove',e=>{
+    if(!down)return; dx=e.clientX-sx; dy=e.clientY-sy;
+    if(Math.abs(dx)>4||Math.abs(dy)>4)moved=true;
+    el.style.transform=`translate(${dx}px,${dy}px) rotate(${dx*.06}deg)`;
+    like.style.opacity=Math.max(0,dx/100); nope.style.opacity=Math.max(0,-dx/100);
+    sup.style.opacity=dy<-40?Math.max(0,(-dy-40)/80):0;
+  });
+  const up=()=>{
+    if(!down)return; down=false; el.classList.remove('dragging');
+    if(dy<-120&&Math.abs(dx)<80){
+      if(!trySuper()){ el.style.transform=''; [like,nope,sup].forEach(s=>s.style.opacity=0); }
+    }
+    else if(dx>110) swipe('like');
+    else if(dx<-110) swipe('nope');
+    else { el.style.transform=''; [like,nope,sup].forEach(s=>s.style.opacity=0); }
+    dx=dy=0;
+  };
+  el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up);
+}
+
+function swipe(kind){
+  if(busy||!queue.length)return false;
+  busy=true;
+  const person=queue[0];
+  const top=$('deck').querySelector('.card[data-top="1"]')||$('deck').lastElementChild;
+  const dir = kind==='nope'?-1:1;
+  const ty = kind==='super'?-700:60;
+  if(top){
+    top.style.transform=`translate(${kind==='super'?0:dir*640}px,${ty}px) rotate(${kind==='super'?0:dir*22}deg)`;
+    top.style.opacity=0;
+    const st=top.querySelector(kind==='super'?'.stamp.sup':'.stamp.'+kind); if(st)st.style.opacity=1;
+  }
+  setTimeout(()=>{
+    history.push(queue.shift());
+    renderDeck(); busy=false;
+    // like/super → chance of match
+    if(kind!=='nope'){
+      const willMatch = kind==='super' ? true : Math.random()<0.72;
+      if(willMatch) createMatch(person, kind==='super');
+    }
+  },340);
+  return true;
+}
+
+function trySuper(){
+  if(busy||!queue.length){ toast('No one left to super like right now.'); return false; }
+  if(me.coins<COSTS.super){ openRecharge(COSTS.super,'a Super Like'); return false; }
+  if(swipe('super')){ spendCoins(COSTS.super,'Super Like'); return true; }
+  return false;
+}
+
+$('a-nope').onclick=()=>swipe('nope');
+$('a-like').onclick=()=>swipe('like');
+$('a-super').onclick=trySuper;
+$('a-rewind').onclick=()=>{
+  if(busy||!history.length){ toast('Nothing to rewind.'); return; }
+  queue.unshift(history.pop()); renderDeck();
+};
+$('a-boost').onclick=()=>{
+  if(me.coins<COSTS.boost){ openRecharge(COSTS.boost,'a Boost'); return; }
+  spendCoins(COSTS.boost,'Boost');
+  pulse($('a-boost')); toast('Boosted — you\'re top of the deck for 30 minutes ⚡');
+};
+$('filter-btn').onclick=()=>{ pulse($('filter-btn')); };
+function pulse(el){el.animate([{transform:'scale(1)'},{transform:'scale(1.25)'},{transform:'scale(1)'}],{duration:280});}
+
+/* ─────────── PROFILE SHEET ─────────── */
+function openProfile(p){
+  let sheet=$('profile-sheet');
+  if(!sheet){ sheet=document.createElement('section'); sheet.className='sheet'; sheet.id='profile-sheet'; $('s-discover').appendChild(sheet); }
+  sheet.innerHTML=`
+    <div class="hero">${avatar(p,true)}<div class="scrim"></div>
+      <button class="sheet-close" id="sheet-close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="sheet-close" id="sheet-report" style="left:auto;right:16px" aria-label="Report or block"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="12" cy="19" r="1.6"/></svg></button>
+    </div>
+    <div class="sheet-body">
+      <h2>${p.name} <span>${p.age}</span>${p.verified?' <span class="verified" style="width:22px;height:22px"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg></span>':''}</h2>
+      <div class="meta" style="color:var(--muted);margin-top:8px">${p.job}<span class="dot"></span>${p.city}<span class="dot"></span>${p.dist} mi</div>
+      <div class="sect"><div class="lbl">About</div><p>${p.bio}</p></div>
+      <div class="sect"><div class="lbl">${PROMPT_Q}</div>
+        <div class="qa"><div class="q">${PROMPT_Q}</div><div class="a">${p.prompt}</div></div>
+      </div>
+      <div class="sect"><div class="lbl">Interests</div><div class="info-grid">${p.interests.map(t=>`<span class="chip">${t}</span>`).join('')}</div></div>
+    </div>
+    <div class="sheet-actions">
+      <button class="act lg nope" id="sheet-nope"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <button class="act sm super" id="sheet-super"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.5 6.5L21 9l-5 4 1.5 7L12 16l-5.5 4L8 13 3 9l6.5-.5z"/></svg></button>
+      <button class="act lg like" id="sheet-like"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 21s-7-4.5-9.5-9C1 9 2.5 5.5 6 5.5c2 0 3.2 1.2 4 2.3.8-1.1 2-2.3 4-2.3 3.5 0 5 3.5 3.5 6.5C19 16.5 12 21 12 21z"/></svg></button>
+    </div>`;
+  requestAnimationFrame(()=>sheet.classList.add('on'));
+  const close=()=>sheet.classList.remove('on');
+  $('sheet-close').onclick=close;
+  $('sheet-report').onclick=()=>{ close(); openReport(p,'profile'); };
+  $('sheet-nope').onclick=()=>{close();swipe('nope');};
+  $('sheet-like').onclick=()=>{close();swipe('like');};
+  $('sheet-super').onclick=()=>{ close(); trySuper(); };
+}
+
+/* ─────────── MATCH ─────────── */
+function createMatch(person, viaSuper){
+  if(matches.find(m=>m.person.id===person.id))return;
+  matches.unshift({person, messages:[], unread:true, isNew:true});
+  updateBadge();
+  $('ov-sub').textContent = viaSuper
+    ? `You super liked ${person.name} and they liked you back.`
+    : `You and ${person.name} liked each other.`;
+  $('ov-them').innerHTML = avatar(person);
+  const ov=$('overlay'); ov.classList.add('on');
+  // hearts
+  for(let i=0;i<8;i++){setTimeout(()=>{
+    const h=document.createElement('div');h.className='heart-burst';h.textContent='❤️';
+    h.style.left=(20+Math.random()*60)+'%';h.style.bottom='38%';ov.appendChild(h);
+    setTimeout(()=>h.remove(),1200);
+  },i*90);}
+  $('ov-message').onclick=()=>{ov.classList.remove('on');openThread(person.id);};
+  $('ov-keep').onclick=()=>ov.classList.remove('on');
+}
+
+function updateBadge(){
+  const n=matches.filter(m=>m.unread).length;
+  const b=$('nav-badge');
+  if(n){b.hidden=false;b.textContent=n;}else b.hidden=true;
+}
+
+/* ─────────── MATCHES SCREEN ─────────── */
+function renderMatches(){
+  const newOnes=matches.filter(m=>m.messages.length===0);
+  const nmRow=$('newmatch-row');
+  $('nm-head').hidden = newOnes.length===0;
+  nmRow.innerHTML=newOnes.map(m=>`<div class="nm-card" data-open="${m.person.id}">
+    <div class="nm-av">${avatar(m.person)}</div><span>${m.person.name}</span></div>`).join('');
+  nmRow.querySelectorAll('[data-open]').forEach(c=>c.onclick=()=>openThread(c.dataset.open));
+
+  const list=$('msg-list');
+  const chatting=matches.filter(m=>m.messages.length>0);
+  if(!matches.length){
+    list.innerHTML=`<div class="list-empty">No matches yet.<br>Head to Discover and start swiping — when someone likes you back, they'll show up here.</div>`;
+    return;
+  }
+  if(!chatting.length){
+    list.innerHTML=`<div class="list-empty">Say hi to a new match above to start a conversation 👋</div>`;
+    return;
+  }
+  list.innerHTML=chatting.map(m=>{
+    const last=m.messages[m.messages.length-1];
+    const prev=(last.from==='me'?'You: ':'')+last.text;
+    return `<button class="msg-row" data-open="${m.person.id}">
+      <div class="msg-av">${avatar(m.person)}</div>
+      <div class="msg-meta"><div class="mn">${m.person.name}</div>
+        <div class="mp ${m.unread?'unread':''}">${escapeHtml(prev)}</div></div>
+      <div class="msg-time">now</div>
+    </button>`;
+  }).join('');
+  list.querySelectorAll('[data-open]').forEach(r=>r.onclick=()=>openThread(r.dataset.open));
+}
+
+/* ─────────── CHAT ─────────── */
+function openThread(id){
+  openChat=matches.find(m=>m.person.id===id);
+  openChat.unread=false; openChat.isNew=false; updateBadge();
+  const p=openChat.person;
+  $('chat-av').innerHTML=avatar(p);
+  $('chat-name').textContent=p.name;
+  renderThread();
+  go('chat');
+  setTimeout(()=>$('chat-input').focus(),100);
+}
+$('chat-back').onclick=()=>go('matches');
+
+function renderThread(typing){
+  const t=$('thread');
+  const p=openChat.person;
+  let html=`<div class="match-banner">
+    <div class="mb-av">${avatar(p)}</div>
+    <p>You matched with <b>${p.name}</b></p></div>`;
+  html+=openChat.messages.map(m=>`<div class="bubble ${m.from}">${escapeHtml(m.text)}</div>`).join('');
+  if(typing)html+=`<div class="bubble them typing">typing…</div>`;
+  t.innerHTML=html;
+  t.scrollTop=t.scrollHeight;
+}
+function escapeHtml(s){return s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+$('chat-send').onclick=send;
+$('chat-input').addEventListener('keydown',e=>{if(e.key==='Enter')send();});
+
+async function send(){
+  const input=$('chat-input'), text=input.value.trim();
+  if(!text||!openChat)return;
+  input.value='';
+  openChat.messages.push({from:'me',text});
+  renderThread(true);
+  const p=openChat.person;
+  const hist=openChat.messages.map(m=>({role:m.from==='me'?'user':'assistant',content:m.text}));
+  let reply;
+  try{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({
+        model:"claude-sonnet-4-6",max_tokens:1000,
+        system:`You are ${p.name}, ${p.age}, a ${p.job} in ${p.city}. You just matched with someone on a dating app called Spark and you're texting. `
+          +`Your dating bio: "${p.bio}". Your interests: ${p.interests.join(', ')}. Your two-truths-and-a-lie was: "${p.prompt}". `
+          +`Your texting manner: ${p.voice}. Reply as ${p.name} in ONE or occasionally two very short casual text messages, under 30 words total. `
+          +`Use natural texting style, an emoji only occasionally. Be flirty-but-chill, specific, and ask questions to keep it going. `
+          +`Never say you're an AI, never break character, never use markdown. Plain text only.`,
+        messages:hist
+      })
+    });
+    const data=await res.json();
+    reply=data.content.map(b=>b.type==='text'?b.text:'').join('').trim();
+  }catch(err){console.error('Spark chat error:',err);}
+  if(!reply)reply=p.fallback[Math.floor(Math.random()*p.fallback.length)];
+  openChat.messages.push({from:'them',text:reply});
+  if(!document.getElementById('s-chat').classList.contains('on')){openChat.unread=true;updateBadge();}
+  renderThread();
+}
+
+/* ─────────── LIVE STREAMING ─────────── */
+const LIVE_TOPICS = {
+  maya:  "drawing your dating profiles live — send me your worst pickup line",
+  sana:  "post-sea-swim debrief ❄️ ask me anything",
+  iris:  "night shift wind-down — keeping me company?",
+  noah:  "learning a song by request 🎸 drop a title",
+};
+const AUDIENCE = ['Jordan','Priya','Alex','Mia','Sam','Devs','Chloe','Ravi','Bea','Tom','Nia','Kai'];
+const AMBIENT = ["hii 👋","you're so real for this","first time on your live!","love this","where are you based?","👏👏👏","ok this is fun","how tall are you lol","following now","the vibes are immaculate","say hi to Kai!!","best live on here fr"];
+const HOST_AMBIENT = ["welcome in!! 💕","ok chat behave","someone ask me a real question","hi hi hi","yes I can see you","thank you for the hearts 🥺","stick around, we're just getting started"];
+
+let liveState = null;   // {person, viewers, hearts, timers:[], host:bool, stream:MediaStream}
+
+function livePeople(){ return PEOPLE.filter(p=>LIVE_TOPICS[p.id]); }
+
+function renderLive(){
+  const grid=$('live-grid');
+  grid.innerHTML=livePeople().map(p=>{
+    const v=(Math.floor(Math.random()*900)+120);
+    return `<div class="live-tile" data-live="${p.id}">
+      ${avatar(p,true)}
+      <div class="lt-scrim"></div>
+      <div class="lt-badge"><span class="live-dot"></span>LIVE</div>
+      <div class="lt-view"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 5C6 5 2 12 2 12s4 7 10 7 10-7 10-7-4-7-10-7zm0 11a4 4 0 110-8 4 4 0 010 8z"/></svg>${v}</div>
+      <div class="lt-info">
+        <div class="lt-name">${p.name}, ${p.age}${p.verified?' <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="#43B4FF" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg>':''}</div>
+        <div class="lt-topic">${LIVE_TOPICS[p.id]}</div>
+      </div>
+    </div>`;
+  }).join('');
+  grid.querySelectorAll('[data-live]').forEach(t=>t.onclick=()=>openStream(t.dataset.live));
+}
+
+function stopLive(){
+  if(!liveState)return;
+  liveState.timers.forEach(clearInterval);
+  liveState.timers.forEach(clearTimeout);
+  if(liveState.stream){ liveState.stream.getTracks().forEach(t=>t.stop()); }
+  const v=$('stream-video'); v.srcObject=null;
+  liveState=null;
+}
+
+function addComment({name, text, av, cls}){
+  const box=$('stream-comments');
+  const el=document.createElement('div');
+  el.className='cmt '+(cls||'');
+  el.innerHTML=`${av?`<div class="cmt-av">${av}</div>`:''}<div class="cmt-body">${name?`<b>${escapeHtml(name)}</b>`:''}${escapeHtml(text)}</div>`;
+  box.appendChild(el);
+  while(box.children.length>18) box.removeChild(box.firstChild);
+  box.scrollTop=box.scrollHeight;
+}
+
+function flyHeart(){
+  const layer=$('heart-layer');
+  const h=document.createElement('div');
+  h.className='fly-heart';
+  h.textContent=['❤️','💕','🔥','✨','😍'][Math.floor(Math.random()*5)];
+  h.style.setProperty('--dx',(Math.random()*40-20)+'px');
+  h.style.setProperty('--r',(Math.random()*40-20)+'deg');
+  h.style.right=(Math.random()*30)+'px';
+  layer.appendChild(h);
+  setTimeout(()=>h.remove(),2400);
+}
+
+function bumpViewers(delta){
+  liveState.viewers=Math.max(1,liveState.viewers+delta);
+  $('viewer-num').textContent=liveState.viewers.toLocaleString();
+  if(liveState.host)$('host-viewers').textContent=liveState.viewers.toLocaleString();
+}
+
+/* ---- join someone's stream ---- */
+function openStream(id){
+  stopLive();
+  const p=PEOPLE.find(x=>x.id===id);
+  const stage=$('stream-stage'); stage.classList.remove('camera');
+  $('stream-avatar').innerHTML=avatar(p,true);
+  $('sp-av').innerHTML=avatar(p);
+  $('sp-name').textContent=p.name;
+  $('sp-followers').textContent=(Math.floor(Math.random()*8)+2)+'.'+(Math.floor(Math.random()*9))+'k followers';
+  $('stream-comments').innerHTML='';
+  $('stream-bar').hidden=false; $('host-bar').hidden=true;
+  $('sp-follow').className='sp-follow'; $('sp-follow').textContent='Follow';
+
+  liveState={person:p, viewers:Math.floor(Math.random()*700)+140, hearts:0, timers:[], host:false};
+  bumpViewers(0);
+  addComment({name:null,text:`${p.name} is live — ${LIVE_TOPICS[p.id]}`,cls:'joined'});
+  setTimeout(()=>hostSay(HOST_AMBIENT[0],p),700);
+
+  // ambient life
+  liveState.timers.push(setInterval(()=>{
+    if(Math.random()<0.75) addComment({name:AUDIENCE[Math.floor(Math.random()*AUDIENCE.length)],text:AMBIENT[Math.floor(Math.random()*AMBIENT.length)]});
+    if(Math.random()<0.5) flyHeart();
+    bumpViewers(Math.floor(Math.random()*9)-3);
+  },2600));
+  liveState.timers.push(setInterval(()=>{ if(Math.random()<0.4) hostSay(HOST_AMBIENT[Math.floor(Math.random()*HOST_AMBIENT.length)],p); },11000));
+
+  $('sp-follow').onclick=()=>{const b=$('sp-follow');b.classList.toggle('following');b.textContent=b.classList.contains('following')?'Following':'Follow';};
+  go('stream');
+}
+
+function hostSay(text,p){
+  addComment({name:p.name,text,av:avatar(p),cls:'host'});
+}
+
+/* streamer replies to your comment via AI */
+async function streamerReply(userText){
+  const p=liveState.person;
+  const box=$('stream-comments');
+  try{
+    const res=await fetch("https://api.anthropic.com/v1/messages",{
+      method:"POST",headers:{"Content-Type":"application/json"},
+      body:JSON.stringify({model:"claude-sonnet-4-6",max_tokens:1000,
+        system:`You are ${p.name}, ${p.age}, live streaming on a dating app called Spark. Your stream topic: "${LIVE_TOPICS[p.id]}". `
+          +`Your manner: ${p.voice}. A viewer named ${me?.name||'someone'} just commented in your live chat: "${userText}". `
+          +`Respond OUT LOUD to your audience like a livestreamer reading a comment — refer to them by name sometimes, stay energetic, under 25 words, one message, plain text, an emoji at most.`,
+        messages:[{role:"user",content:userText}]})
+    });
+    const data=await res.json();
+    const reply=data.content.map(b=>b.type==='text'?b.text:'').join('').trim();
+    if(reply && liveState && liveState.person.id===p.id) hostSay(reply,p);
+  }catch(e){ if(liveState) hostSay(p.fallback[Math.floor(Math.random()*p.fallback.length)],p); }
+}
+
+$('stream-x').onclick=()=>{ const wasHost=liveState&&liveState.host; stopLive(); go(wasHost?'live':'live'); renderLive(); };
+$('stream-heart').onclick=()=>{ if($('stream-input').value.trim()){sendStreamComment();return;} flyHeart();flyHeart(); if(liveState){liveState.hearts++; if(liveState.host)$('host-hearts').textContent=liveState.hearts;} };
+$('stream-input').addEventListener('keydown',e=>{ if(e.key==='Enter')sendStreamComment(); });
+function sendStreamComment(){
+  const i=$('stream-input'),t=i.value.trim(); if(!t||!liveState)return; i.value='';
+  addComment({name:me?.name||'You',text:t});
+  if(!liveState.host) streamerReply(t);
+}
+
+/* ---- YOU go live (real camera) ---- */
+$('golive-btn').onclick=goLive;
+async function goLive(){
+  stopLive();
+  const stage=$('stream-stage');
+  $('sp-av').innerHTML=$('me-av')?$('me-av').innerHTML:'';
+  $('sp-name').textContent=me?.name||'You';
+  $('sp-followers').textContent='you’re live';
+  $('sp-follow').style.display='none';
+  $('stream-comments').innerHTML='';
+  $('stream-bar').hidden=true; $('host-bar').hidden=false;
+  $('stream-avatar').innerHTML=avatar({id:'me3',art:{sk:'#EAC29A',hr:'#5A3A1E',bg1:'#8B5CF6',bg2:'#43B4FF',style:'short'}},true);
+
+  liveState={person:null,viewers:1,hearts:0,timers:[],host:true,stream:null};
+  $('host-viewers').textContent='1'; $('host-hearts').textContent='0'; $('viewer-num').textContent='1';
+  go('stream');
+
+  // try the real camera
+  const oldNote=stage.querySelector('.cam-note'); if(oldNote)oldNote.remove();
+  try{
+    const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user'},audio:false});
+    liveState.stream=stream;
+    const v=$('stream-video'); v.srcObject=stream; stage.classList.add('camera');
+  }catch(err){
+    stage.classList.remove('camera');
+    const note=document.createElement('div'); note.className='cam-note';
+    note.textContent='Camera not available here — showing your avatar instead. On your phone, tap Go Live and allow camera access to broadcast for real.';
+    stage.appendChild(note);
+  }
+
+  // simulated audience arriving
+  addComment({name:null,text:'You’re live! Say hi to your viewers 👋',cls:'joined'});
+  liveState.timers.push(setInterval(()=>{
+    const joins=Math.floor(Math.random()*4)+1; bumpViewers(joins);
+    if(Math.random()<0.8){const who=AUDIENCE[Math.floor(Math.random()*AUDIENCE.length)];
+      if(Math.random()<0.3)addComment({name:null,text:`${who} joined`,cls:'joined'});
+      else addComment({name:who,text:AMBIENT[Math.floor(Math.random()*AMBIENT.length)]});}
+    if(Math.random()<0.6){flyHeart(); liveState.hearts+=Math.floor(Math.random()*3)+1; $('host-hearts').textContent=liveState.hearts;}
+  },2200));
+}
+$('end-live').onclick=()=>{ stopLive(); $('sp-follow').style.display=''; go('live'); renderLive(); };
+
+/* ─────────── ACCOUNT ─────────── */
+let me = { name:'You', age:28, method:'email', contact:'', signedIn:false, coins:0, txns:[] };
+let pendingCode = null;
+
+const COIN_PACKS = [
+  { coins:50,   price:'£1.99',  bonus:0 },
+  { coins:150,  price:'£4.99',  bonus:15 },
+  { coins:400,  price:'£11.99', bonus:60, best:true },
+  { coins:1000, price:'£24.99', bonus:200 },
+];
+const COSTS = { super:5, boost:25 };
+const GIFTS = [
+  {emo:'🌹',name:'Rose',cost:5},   {emo:'🍸',name:'Drink',cost:15},
+  {emo:'🔥',name:'Fire',cost:25},  {emo:'💎',name:'Gem',cost:50},
+  {emo:'🧸',name:'Bear',cost:80},  {emo:'🎉',name:'Party',cost:120},
+  {emo:'👑',name:'Crown',cost:250},{emo:'🚀',name:'Rocket',cost:500},
+];
+
+function toast(msg){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t=document.createElement('div'); t.className='toast'; t.textContent=msg;
+  document.querySelector('.phone').appendChild(t);
+  setTimeout(()=>t.remove(),2600);
+}
+
+function refreshCoins(){
+  $('coin-bal').textContent=me.coins.toLocaleString();
+  $('wallet-bal').textContent=me.coins.toLocaleString();
+  $('me-bal-sub').textContent=me.coins.toLocaleString()+' coins · tap to recharge';
+}
+function addCoins(n,label){
+  me.coins+=n; me.txns.unshift({label,amount:n,when:'just now'}); refreshCoins();
+}
+function spendCoins(n,label){
+  if(me.coins<n) return false;
+  me.coins-=n; me.txns.unshift({label,amount:-n,when:'just now'}); refreshCoins(); return true;
+}
+
+/* ─────────── AUTH FLOW ─────────── */
+document.querySelectorAll('#auth-seg button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#auth-seg button').forEach(x=>x.classList.remove('on'));
+  b.classList.add('on'); me.method=b.dataset.method;
+  const inp=$('auth-input'), cc=$('auth-cc');
+  if(me.method==='phone'){ cc.hidden=false; inp.type='tel'; inp.inputMode='tel'; inp.placeholder='7700 900123'; inp.autocomplete='tel'; }
+  else { cc.hidden=true; inp.type='email'; inp.inputMode='email'; inp.placeholder='you@example.com'; inp.autocomplete='email'; }
+  inp.value=''; $('auth-err').textContent='';
+});
+
+function validContact(v){
+  return me.method==='email'
+    ? /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(v)
+    : v.replace(/\D/g,'').length>=9;
+}
+
+$('auth-continue').onclick=()=>{
+  const v=$('auth-input').value.trim();
+  if(!validContact(v)){
+    $('auth-err').textContent = me.method==='email' ? 'Enter a valid email address.' : 'Enter a valid phone number.';
+    return;
+  }
+  $('auth-err').textContent='';
+  me.contact = me.method==='phone' ? '+44 '+v : v;
+  sendCode();
+  go('otp');
+};
+
+function sendCode(){
+  pendingCode=String(Math.floor(100000+Math.random()*900000));
+  $('otp-demo').textContent=pendingCode;
+  $('otp-dest').textContent=me.contact;
+  $('otp-err').textContent='';
+  otpInputs.forEach(i=>i.value=''); otpInputs[0].focus();
+  let left=30; const r=$('otp-resend');
+  r.disabled=true; r.textContent=`Resend code (${left}s)`;
+  clearInterval(window._otpTimer);
+  window._otpTimer=setInterval(()=>{
+    left--; r.textContent=left>0?`Resend code (${left}s)`:'Resend code';
+    if(left<=0){r.disabled=false;clearInterval(window._otpTimer);}
+  },1000);
+}
+
+const otpInputs=[...document.querySelectorAll('#otp-row input')];
+otpInputs.forEach((inp,i)=>{
+  inp.addEventListener('input',()=>{
+    inp.value=inp.value.replace(/\D/g,'');
+    if(inp.value&&i<5)otpInputs[i+1].focus();
+    if(otpInputs.every(x=>x.value))verifyCode();
+  });
+  inp.addEventListener('keydown',e=>{
+    if(e.key==='Backspace'&&!inp.value&&i>0)otpInputs[i-1].focus();
+  });
+  inp.addEventListener('paste',e=>{
+    const d=(e.clipboardData.getData('text')||'').replace(/\D/g,'').slice(0,6);
+    if(d.length){e.preventDefault();d.split('').forEach((c,k)=>{if(otpInputs[k])otpInputs[k].value=c;});
+      if(d.length===6)verifyCode(); else otpInputs[Math.min(d.length,5)].focus();}
+  });
+});
+$('otp-verify').onclick=verifyCode;
+$('otp-resend').onclick=sendCode;
+$('otp-back').onclick=()=>go('auth');
+
+function verifyCode(){
+  const entered=otpInputs.map(i=>i.value).join('');
+  if(entered.length<6){ $('otp-err').textContent='Enter all six digits.'; return; }
+  if(entered!==pendingCode){
+    $('otp-err').textContent='That code is not right. Check and try again.';
+    otpInputs.forEach(i=>i.value=''); otpInputs[0].focus(); return;
+  }
+  clearInterval(window._otpTimer);
+  $('otp-err').textContent='';
+  go('setup'); setTimeout(()=>$('su-name').focus(),120);
+}
+
+$('su-done').onclick=()=>{
+  const n=$('su-name').value.trim(), a=parseInt($('su-age').value,10);
+  if(n.length<2){ $('su-err').textContent='Enter your first name.'; return; }
+  if(!a||a<18||a>99){ $('su-err').textContent='You must be 18 or over to use Spark.'; return; }
+  $('su-err').textContent='';
+  me.name=n; me.age=a; me.signedIn=true;
+  addCoins(25,'Welcome bonus');
+  $('me-title').textContent=`${me.name}, ${me.age}`;
+  $('me-account').textContent=`Winchester · signed in as ${me.contact}`;
+  renderDeck(); go('discover');
+  setTimeout(()=>toast('Welcome to Spark — 25 free coins added 🎉'),500);
+};
+
+$('me-install').onclick=()=>{ if(deferredPrompt)$('install-row').onclick(); else showInstallSteps(); };
+$('signout-btn').onclick=()=>{
+  stopLive();
+  me={name:'You',age:28,method:'email',contact:'',signedIn:false,coins:0,txns:[]};
+  matches=[]; queue=[...PEOPLE]; history=[]; openChat=null;
+  refreshCoins(); updateBadge();
+  $('auth-input').value=''; $('su-name').value=''; $('su-age').value='';
+  go('auth');
+};
+
+/* ─────────── WALLET ─────────── */
+$('coin-pill').onclick=()=>go('wallet');
+$('me-wallet').onclick=()=>go('wallet');
+$('wallet-back').onclick=()=>go(me.signedIn?'me':'discover');
+
+function renderWallet(){
+  refreshCoins();
+  $('pack-grid').innerHTML=COIN_PACKS.map((p,i)=>`
+    <button class="pack ${p.best?'best':''}" data-pack="${i}">
+      ${p.best?'<span class="tag">BEST VALUE</span>':''}
+      <div class="amt"><span class="coin">◆</span>${(p.coins+p.bonus).toLocaleString()}</div>
+      <div class="bonus">${p.bonus?'+'+p.bonus+' bonus':''}</div>
+      <div class="price">${p.price}</div>
+    </button>`).join('');
+  $('pack-grid').querySelectorAll('[data-pack]').forEach(b=>
+    b.onclick=()=>openPayment(COIN_PACKS[+b.dataset.pack]));
+
+  $('spend-list').innerHTML=`
+    <div class="spend-row"><div class="spend-ico" style="color:var(--super)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2l2.5 6.5L21 9l-5 4 1.5 7L12 16l-5.5 4L8 13 3 9l6.5-.5z"/></svg></div>
+      <div><div class="sr-name">Super Like</div><div class="sr-sub">Always gets you noticed first</div></div>
+      <div class="spend-cost"><span class="coin">◆</span>${COSTS.super}</div></div>
+    <div class="spend-row"><div class="spend-ico" style="color:var(--grad-c)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 2L4 14h7l-2 8 9-12h-7z"/></svg></div>
+      <div><div class="sr-name">Boost</div><div class="sr-sub">Top of the deck for 30 minutes</div></div>
+      <div class="spend-cost"><span class="coin">◆</span>${COSTS.boost}</div></div>
+    <div class="spend-row"><div class="spend-ico" style="color:#FFA51F">🎁</div>
+      <div><div class="sr-name">Live gifts</div><div class="sr-sub">Send roses, crowns and more on streams</div></div>
+      <div class="spend-cost"><span class="coin">◆</span>5+</div></div>`;
+
+  const t=$('txn-list');
+  t.innerHTML=me.txns.length
+    ? me.txns.slice(0,12).map(x=>`<div class="txn">
+        <div><div>${escapeHtml(x.label)}</div><div style="color:var(--muted);font-size:12px;margin-top:2px">${x.when}</div></div>
+        <div class="tx-amt ${x.amount>0?'plus':'minus'}">${x.amount>0?'+':''}${x.amount}<span class="coin">◆</span></div></div>`).join('')
+    : `<div class="list-empty" style="padding:26px 0">No transactions yet.</div>`;
+}
+
+let selectedPay='applepay';
+function openPayment(pack){
+  selectedPay='applepay';
+  const total=pack.coins+pack.bonus;
+  $('pay-sheet').innerHTML=`
+    <div class="grip"></div>
+    <h3>Recharge ${total.toLocaleString()} coins</h3>
+    <p class="msub">${pack.coins.toLocaleString()} coins${pack.bonus?` + ${pack.bonus} bonus`:''} · one-off payment of ${pack.price}</p>
+    <div id="pay-opts">
+      <button class="pay-opt sel" data-pay="applepay"><div class="po-ico"></div>
+        <div><div class="po-name">Apple Pay</div><div class="po-sub">Confirm with Face ID</div></div>
+        <div class="po-check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg></div></button>
+      <button class="pay-opt" data-pay="googlepay"><div class="po-ico">G</div>
+        <div><div class="po-name">Google Pay</div><div class="po-sub">Pay with your saved method</div></div>
+        <div class="po-check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg></div></button>
+      <button class="pay-opt" data-pay="card"><div class="po-ico" style="font-size:13px">CARD</div>
+        <div><div class="po-name">Card</div><div class="po-sub">Opens your bank's secure checkout</div></div>
+        <div class="po-check"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg></div></button>
+    </div>
+    <button class="cta" id="pay-confirm">Pay ${pack.price}</button>
+    <div class="secure-note">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 018 0v3"/></svg>
+      <span>Demo build — no payment is taken and no card details are collected. In a live app this hands off to Apple Pay, Google Pay or Stripe, so card numbers never touch Spark.</span>
+    </div>`;
+  $('pay-modal').classList.add('on');
+  $('pay-sheet').querySelectorAll('[data-pay]').forEach(b=>b.onclick=()=>{
+    $('pay-sheet').querySelectorAll('.pay-opt').forEach(x=>x.classList.remove('sel'));
+    b.classList.add('sel'); selectedPay=b.dataset.pay;
+  });
+  $('pay-confirm').onclick=()=>completePurchase(pack,total);
+}
+function completePurchase(pack,total){
+  const btn=$('pay-confirm'); btn.disabled=true; btn.textContent='Authorising…';
+  setTimeout(()=>{
+    addCoins(total,`Recharge · ${pack.price}`);
+    $('pay-sheet').innerHTML=`<div class="grip"></div>
+      <div class="buy-success"><div class="bs-ico">✅</div>
+        <h3>${total.toLocaleString()} coins added</h3>
+        <p class="msub" style="margin-top:6px">Your balance is now ${me.coins.toLocaleString()} coins.</p></div>
+      <button class="cta" id="buy-done">Done</button>`;
+    $('buy-done').onclick=()=>{ $('pay-modal').classList.remove('on'); renderWallet(); };
+  },1400);
+}
+$('pay-modal').onclick=e=>{ if(e.target===$('pay-modal'))$('pay-modal').classList.remove('on'); };
+
+function openRecharge(needed,label){
+  toast(`Not enough coins — ${label} costs ${needed}`);
+  go('wallet');
+}
+
+/* ─────────── LIVE GIFTS ─────────── */
+$('stream-gift').onclick=()=>{
+  $('gift-sheet').innerHTML=`<div class="grip"></div>
+    <h3>Send a gift</h3>
+    <p class="msub">Gifts show up big on the stream. Balance: ${me.coins.toLocaleString()} coins.</p>
+    <div class="gift-grid">${GIFTS.map((g,i)=>`<button class="gift" data-gift="${i}">
+      <div class="g-emo">${g.emo}</div><div class="g-name">${g.name}</div>
+      <div class="g-cost"><span class="coin">◆</span>${g.cost}</div></button>`).join('')}</div>
+    <button class="cta secondary" id="gift-recharge" style="margin-top:16px">Recharge coins</button>`;
+  $('gift-modal').classList.add('on');
+  $('gift-sheet').querySelectorAll('[data-gift]').forEach(b=>b.onclick=()=>sendGift(GIFTS[+b.dataset.gift]));
+  $('gift-recharge').onclick=()=>{ $('gift-modal').classList.remove('on'); go('wallet'); };
+};
+$('gift-modal').onclick=e=>{ if(e.target===$('gift-modal'))$('gift-modal').classList.remove('on'); };
+
+function sendGift(g){
+  if(me.coins<g.cost){
+    $('gift-modal').classList.remove('on');
+    toast(`Not enough coins — ${g.name} costs ${g.cost}. Tap the balance to recharge.`);
+    return;
+  }
+  spendCoins(g.cost,`${g.name} gift`);
+  $('gift-modal').classList.remove('on');
+  const stage=$('stream-stage');
+  const el=document.createElement('div'); el.className='big-gift'; el.textContent=g.emo;
+  stage.appendChild(el); setTimeout(()=>el.remove(),2000);
+  for(let i=0;i<6;i++)setTimeout(flyHeart,i*110);
+  addComment({name:me.name,text:`sent a ${g.name} ${g.emo}`,cls:'joined'});
+  if(liveState&&!liveState.host) streamerReply(`[${me.name} just sent you a ${g.name} ${g.emo} gift worth ${g.cost} coins — thank them warmly on stream]`);
+  else if(liveState&&liveState.host){ liveState.hearts+=g.cost; $('host-hearts').textContent=liveState.hearts; }
+}
+/* ─────────── LOGO ───────────
+   Two sparks meeting — the spark between two people.
+   Bold white on a coral→amber gradient tile: legible at 28px and at 512px. */
+function markSVG(rounded){
+  const rx = rounded ? 108 : 0;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+    <defs>
+      <linearGradient id="sg" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stop-color="#FF4D6D"/><stop offset=".55" stop-color="#FF6B4A"/><stop offset="1" stop-color="#FFA83C"/>
+      </linearGradient>
+      <radialGradient id="sgl" cx="32%" cy="24%" r="72%">
+        <stop offset="0" stop-color="#fff" stop-opacity=".34"/><stop offset="1" stop-color="#fff" stop-opacity="0"/>
+      </radialGradient>
+      <filter id="sgs" x="-30%" y="-30%" width="160%" height="160%">
+        <feDropShadow dx="0" dy="8" stdDeviation="14" flood-color="#7A1020" flood-opacity=".34"/>
+      </filter>
+    </defs>
+    <rect width="512" height="512" rx="${rx}" fill="url(#sg)"/>
+    <rect width="512" height="512" rx="${rx}" fill="url(#sgl)"/>
+    <g filter="url(#sgs)" transform="translate(-4 14)">
+      <!-- large spark -->
+      <path fill="#fff" d="M214 92c10 78 30 100 106 112-76 12-96 34-106 112-10-78-30-100-106-112 76-12 96-34 106-112z"/>
+      <!-- small spark, offset — the second person -->
+      <path fill="#fff" fill-opacity=".93" d="M348 256c6 46 18 59 62 66-44 7-56 20-62 66-6-46-18-59-62-66 44-7 56-20 62-66z"/>
+    </g>
+  </svg>`;
+}
+
+/* rasterise the SVG to PNG so Android accepts the icons for installation */
+function svgToPng(svgStr,size){
+  return new Promise(resolve=>{
+    const img=new Image();
+    const url='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svgStr);
+    img.onload=()=>{
+      try{
+        const c=document.createElement('canvas'); c.width=c.height=size;
+        const ctx=c.getContext('2d'); ctx.drawImage(img,0,0,size,size);
+        resolve(c.toDataURL('image/png'));
+      }catch(e){ resolve(url); }
+    };
+    img.onerror=()=>resolve(url);
+    img.src=url;
+  });
+}
+
+/* paint the mark everywhere it appears */
+['brand-mark','auth-mark','splash-mark'].forEach(id=>{
+  const el=$(id); if(el) el.innerHTML=markSVG(true);
+});
+
+/* ─────────── SAFETY & MODERATION ───────────
+   Apple 1.2 and Google's UGC policy both require: report, block,
+   published guidelines, and in-app account deletion. Without these a
+   dating app is rejected. */
+let blocked=[];
+const REPORT_REASONS=[
+  'Inappropriate or sexual content','Harassment or hate speech','Spam or scam',
+  'Fake profile or catfishing','Appears to be under 18','Something else'
+];
+
+function sheetHTML(title,sub,body){
+  return `<div class="grip"></div><h3>${title}</h3>${sub?`<p class="msub">${sub}</p>`:''}${body}`;
+}
+function openAction(html){ $('action-sheet').innerHTML=html; $('action-modal').classList.add('on'); }
+function closeAction(){ $('action-modal').classList.remove('on'); }
+$('action-modal').onclick=e=>{ if(e.target===$('action-modal'))closeAction(); };
+
+function openReport(person,ctx){
+  openAction(sheetHTML(`Report ${person.name}`,'Reports are confidential. We review every one, usually within 24 hours.',
+    REPORT_REASONS.map((r,i)=>`<button class="act-opt" data-reason="${i}">${r}</button>`).join('')+
+    `<button class="act-opt danger" id="do-block"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></svg>Block ${person.name}</button>
+     <button class="cta secondary" id="act-cancel" style="margin-top:14px">Cancel</button>`));
+  $('action-sheet').querySelectorAll('[data-reason]').forEach(b=>b.onclick=()=>{
+    closeAction();
+    toast(`Report sent. Thanks for keeping Spark safe.`);
+    if(ctx==='stream'){ stopLive(); go('live'); }
+  });
+  $('do-block').onclick=()=>{ closeAction(); blockPerson(person); };
+  $('act-cancel').onclick=closeAction;
+}
+
+function blockPerson(p){
+  if(!blocked.find(b=>b.id===p.id)) blocked.push(p);
+  queue=queue.filter(x=>x.id!==p.id);
+  matches=matches.filter(m=>m.person.id!==p.id);
+  if(openChat&&openChat.person.id===p.id)openChat=null;
+  $('blocked-n').textContent=blocked.length;
+  updateBadge(); renderDeck();
+  if(liveState&&liveState.person&&liveState.person.id===p.id){ stopLive(); go('live'); }
+  toast(`${p.name} blocked. They can't see you or contact you.`);
+}
+
+$('stream-report').onclick=()=>{
+  if(liveState&&liveState.person)openReport(liveState.person,'stream');
+};
+
+/* ─────────── POLICIES & ACCOUNT ─────────── */
+$('set-guidelines').onclick=()=>openAction(sheetHTML('Community guidelines','',
+  `<div class="policy">
+    <p>Spark only works if it feels safe. These rules apply everywhere, including live streams.</p>
+    <h4>Be yourself</h4><ul><li>Use your real photos and age</li><li>You must be 18 or over</li><li>One account per person</li></ul>
+    <h4>Be decent</h4><ul><li>No harassment, hate speech or threats</li><li>No nudity or sexual content, especially on live</li><li>No spam, solicitation or asking for money</li></ul>
+    <h4>What happens if you break them</h4>
+    <ul><li>Content is removed and reviewed within 24 hours</li><li>Repeat or serious breaches mean a permanent ban</li><li>We report illegal content to the authorities</li></ul>
+    <p style="margin-top:12px">Report anyone from their profile or a live stream using the menu.</p>
+  </div><button class="cta" id="act-cancel" style="margin-top:16px">Close</button>`));
+$('set-privacy').onclick=()=>openAction(sheetHTML('Privacy policy','What Spark collects and why',
+  `<div class="policy">
+    <h4>What we collect</h4><ul><li>Your email or phone, for sign-in</li><li>Your name, age and profile details</li><li>Approximate location, to show people nearby</li><li>Messages and purchase history</li></ul>
+    <h4>What we never do</h4><ul><li>We don't sell your data</li><li>We don't post anything as you</li><li>We don't store card numbers — payments go through Apple, Google or Stripe</li></ul>
+    <h4>Your rights</h4><ul><li>Request a copy of your data</li><li>Delete your account and data at any time from Settings</li></ul>
+    <p style="margin-top:12px;color:var(--muted)">Template only — have a lawyer produce the real policy before you launch. Both stores require a working public link to it.</p>
+  </div><button class="cta" id="act-cancel" style="margin-top:16px">Close</button>`));
+$('set-terms').onclick=()=>openAction(sheetHTML('Terms of service','',
+  `<div class="policy">
+    <p>By using Spark you confirm you are 18 or over, that the information on your profile is true, and that you will follow the community guidelines.</p>
+    <h4>Coins</h4><ul><li>Coins are a digital item, not money, and have no cash value</li><li>Coins are non-refundable except where the law requires</li><li>Coins can't be transferred or sold</li></ul>
+    <h4>Ending your account</h4><ul><li>You can delete your account at any time in Settings</li><li>We may suspend accounts that breach these terms</li></ul>
+    <p style="margin-top:12px;color:var(--muted)">Template only — get this reviewed by a lawyer before launch.</p>
+  </div><button class="cta" id="act-cancel" style="margin-top:16px">Close</button>`));
+
+$('set-blocked').onclick=()=>openAction(sheetHTML('Blocked people','',
+  (blocked.length
+    ? blocked.map((p,i)=>`<div class="act-opt"><div style="width:34px;height:34px;border-radius:50%;overflow:hidden;flex:none">${avatar(p)}</div>${p.name}<button class="link-btn" style="margin-left:auto" data-unblock="${i}">Unblock</button></div>`).join('')
+    : `<p class="msub" style="margin-top:10px">You haven't blocked anyone.</p>`)
+  +`<button class="cta secondary" id="act-cancel" style="margin-top:16px">Close</button>`));
+
+$('set-delete').onclick=()=>openAction(sheetHTML('Delete my account',
+  'This is permanent. Your profile, matches, messages and any remaining coins are erased and cannot be restored.',
+  `<button class="act-opt danger" id="confirm-delete"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M9 7V5h6v2M6 7l1 13h10l1-13"/></svg>Yes, delete my account permanently</button>
+   <button class="cta secondary" id="act-cancel" style="margin-top:12px">Keep my account</button>`));
+
+/* delegated handlers for buttons rendered inside the action sheet */
+$('action-sheet').addEventListener('click',e=>{
+  const t=e.target.closest('#act-cancel,#confirm-delete,[data-unblock]');
+  if(!t)return;
+  if(t.id==='act-cancel'){ closeAction(); return; }
+  if(t.id==='confirm-delete'){
+    closeAction();
+    toast('Your account has been deleted.');
+    setTimeout(()=>{ blocked=[]; $('signout-btn').onclick(); },900);
+    return;
+  }
+  if(t.dataset.unblock!==undefined){
+    const p=blocked.splice(+t.dataset.unblock,1)[0];
+    if(p&&!queue.find(x=>x.id===p.id))queue.push(p);
+    $('blocked-n').textContent=blocked.length;
+    renderDeck(); closeAction(); toast(`${p.name} unblocked.`);
+  }
+});
+const UA=navigator.userAgent||'';
+const IS_IOS=/iPad|iPhone|iPod/.test(UA)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+const IS_ANDROID=/Android/i.test(UA);
+const IS_STANDALONE=window.matchMedia('(display-mode: standalone)').matches||window.navigator.standalone===true;
+let deferredPrompt=null;
+
+window.addEventListener('beforeinstallprompt',e=>{
+  e.preventDefault(); deferredPrompt=e;
+  const s=$('install-sub'); if(s)s.textContent='Tap to install — one step';
+});
+window.addEventListener('appinstalled',()=>{ deferredPrompt=null; toast('Spark installed 🎉'); });
+
+function updateInstallRow(){
+  const row=$('install-row'), sub=$('install-sub');
+  if(!row)return;
+  if(IS_STANDALONE){ row.hidden=true; return; }
+  row.hidden=false;
+  sub.textContent = IS_IOS ? 'iPhone & iPad — add to home screen'
+                  : IS_ANDROID ? 'Android — install as an app'
+                  : 'Open on your phone to install';
+}
+
+$('install-row').onclick=async()=>{
+  if(deferredPrompt){
+    deferredPrompt.prompt();
+    const {outcome}=await deferredPrompt.userChoice;
+    deferredPrompt=null;
+    if(outcome==='accepted')toast('Installing Spark…');
+    return;
+  }
+  showInstallSteps();
+};
+
+function showInstallSteps(){
+  const shareIco=`<span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#43B4FF" stroke-width="2"><path d="M12 16V4m0 0L8 8m4-4l4 4"/><path d="M5 14v5a2 2 0 002 2h10a2 2 0 002-2v-5"/></svg></span>`;
+  const menuIco=`<span class="ic"><svg viewBox="0 0 24 24" fill="#9A90AE"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></span>`;
+  const ios=`
+    <div class="step"><div class="n">1</div><div class="st">Open this page in <b>Safari</b> (it must be Safari, not Chrome).</div></div>
+    <div class="step"><div class="n">2</div><div class="st">Tap the <b>Share</b> button ${shareIco} at the bottom of the screen.</div></div>
+    <div class="step"><div class="n">3</div><div class="st">Scroll down and tap <b>Add to Home Screen</b>.</div></div>
+    <div class="step"><div class="n">4</div><div class="st">Tap <b>Add</b>. Spark appears on your home screen with its own icon.</div></div>`;
+  const android=`
+    <div class="step"><div class="n">1</div><div class="st">Open this page in <b>Chrome</b>.</div></div>
+    <div class="step"><div class="n">2</div><div class="st">Tap the <b>menu</b> ${menuIco} in the top right.</div></div>
+    <div class="step"><div class="n">3</div><div class="st">Tap <b>Install app</b> (or <b>Add to Home screen</b>).</div></div>
+    <div class="step"><div class="n">4</div><div class="st">Confirm with <b>Install</b>. Spark opens full screen like a normal app.</div></div>`;
+  const desktop=`
+    <div class="step"><div class="n">1</div><div class="st">Open this page on your <b>phone's browser</b> — Safari on iPhone, Chrome on Android.</div></div>
+    <div class="step"><div class="n">2</div><div class="st">Tap <b>Install Spark on your phone</b> on the sign-in screen.</div></div>
+    <div class="step"><div class="n">3</div><div class="st">Follow the steps shown for your phone.</div></div>`;
+  const body = IS_IOS?ios : IS_ANDROID?android : desktop;
+  const title = IS_IOS?'Add Spark to your iPhone' : IS_ANDROID?'Install Spark on Android' : 'Install Spark';
+
+  $('install-sheet').innerHTML=`<div class="grip"></div>
+    <div style="display:flex;align-items:center;gap:14px;margin-bottom:6px">
+      <div class="mark" style="width:54px;height:54px">${markSVG(true)}</div>
+      <div><h3>${title}</h3><p class="msub">Works on iPhone and Android. Free, no app store needed.</p></div>
+    </div>
+    <div style="margin-top:8px">${body}</div>
+    <div class="plat-note">
+      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 8h.01M11 12h1v4h1"/></svg>
+      <span>Once installed, Spark runs full screen with its own icon and you can sign in there. Installing needs the page served over https — a local file won't offer it.</span>
+    </div>
+    <button class="cta" id="install-done" style="margin-top:16px">Got it</button>`;
+  $('install-modal').classList.add('on');
+  $('install-done').onclick=()=>$('install-modal').classList.remove('on');
+}
+$('install-modal').onclick=e=>{ if(e.target===$('install-modal'))$('install-modal').classList.remove('on'); };
+
+/* ─────────── PWA MANIFEST ─────────── */
+(async function(){
+  try{
+    const svg=markSVG(true);
+    const [i192,i512]=await Promise.all([svgToPng(svg,192),svgToPng(svg,512)]);
+    const manifest={
+      name:'Spark — Dating & Live', short_name:'Spark',
+      description:'Meet people nearby, go live, and find your spark.',
+      display:'standalone', background_color:'#0E0B14', theme_color:'#0E0B14',
+      orientation:'portrait', start_url:'.', scope:'.', categories:['social','lifestyle'],
+      icons:[
+        {src:i192,sizes:'192x192',type:'image/png',purpose:'any'},
+        {src:i512,sizes:'512x512',type:'image/png',purpose:'any'},
+        {src:i512,sizes:'512x512',type:'image/png',purpose:'maskable'}
+      ]
+    };
+    const blob=new Blob([JSON.stringify(manifest)],{type:'application/manifest+json'});
+    const link=document.createElement('link');
+    link.rel='manifest'; link.href=URL.createObjectURL(blob);
+    document.head.appendChild(link);
+    const ai=document.createElement('link'); ai.rel='apple-touch-icon'; ai.href=i192; document.head.appendChild(ai);
+    const fav=document.createElement('link'); fav.rel='icon'; fav.href=i192; document.head.appendChild(fav);
+  }catch(e){ console.warn('manifest setup:',e); }
+})();
+
+/* ─────────── INIT ─────────── */
+refreshCoins();
+renderDeck();
+go('auth');
+updateInstallRow();
+setTimeout(()=>{
+  $('splash').classList.add('gone');
+  if(!IS_STANDALONE && window.innerWidth<440) setTimeout(()=>$('auth-input').focus(),300);
+},1600);
+</script>
