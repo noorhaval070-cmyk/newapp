@@ -142,7 +142,7 @@ function follow(g){
 function light(){if(Math.abs(boost-shownBoost)<.015&&boost!==1)return;shownBoost=boost;v.style.filter=boost>1.03?`brightness(${boost.toFixed(2)})`:''}
 function expose(g){
   const n=new Uint32Array(32);let s=0,c=0;for(let i=0;i<g.length;i+=5){n[g[i]>>3]++;s+=g[i];c++}lum=s/c;let k=0,p=31;for(;p>0;p--){k+=n[p];if(k>c*.06)break}
-  const want=lum<108?clamp(Math.min(118/Math.max(lum,1),252/((p+1)*8)*1.25),1,2.6):1;boost+=(want-boost)*(want>boost?.12:.2);if(Math.abs(boost-1)<.01)boost=1;light();
+  const want=lum<92?clamp(Math.min(104/Math.max(lum,1),252/((p+1)*8)*1.1),1,2.6):1;boost+=(want-boost)*(want>boost?.12:.2);if(Math.abs(boost-1)<.01)boost=1;light();
 }
 function judge(g,dt){
   if(tick%2===0)expose(g);
