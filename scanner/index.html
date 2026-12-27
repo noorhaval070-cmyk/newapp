@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';connect-src https://generativelanguage.googleapis.com;img-src 'self' blob: data:;media-src blob: mediastream:;style-src 'unsafe-inline' https://fonts.googleapis.com;font-src https://fonts.gstatic.com;manifest-src 'self';base-uri 'none';form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none';script-src 'self';connect-src https://api.anthropic.com https://generativelanguage.googleapis.com;img-src 'self' blob: data:;media-src blob: mediastream:;style-src 'unsafe-inline' https://fonts.googleapis.com;font-src https://fonts.gstatic.com;manifest-src 'self';base-uri 'none';form-action 'none'">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Scanner"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="theme-color" content="#b92b1b">
@@ -62,12 +62,12 @@ h1{font-size:25px;flex:1}header button{min-height:44px;background:var(--deep);pa
   <div class="panel" id="install" hidden><h2>Put it on your Home Screen</h2>
     <ol><li>Tap the Share button in Safari. It may be behind the three dots.</li><li>Tap <b>Add to Home Screen</b>, then <b>Add</b>.</li><li>Open <b>Scanner</b> from your Home Screen.</li></ol>
     <button id="here">Use it here instead</button></div>
-  <div class="panel" id="keyp" hidden><h2>Paste your key</h2>
-    <p>Your free Google key makes this app work only for you. It is saved on this phone and goes only to Google.</p>
-    <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get my free key</a>
+  <div class="panel" id="keyp" hidden><h2>Paste your Claude key</h2>
+    <p>Your own key makes this app work only for you. It is saved on this phone and goes only to Claude.</p>
+    <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">Get my Claude key</a>
     <label for="key">Key</label><input id="key" type="password" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Paste it here">
     <button id="savekey" class="sun">Save key</button><p id="keymsg" role="status"></p>
-    <p class="fine">On the free plan Google may use the pictures to improve its products, so keep faces and papers out of view.</p></div>
+    <p class="fine">Claude keys start with sk-ant and use paid credit. A free Google key works here too, but on the free plan Google may use the pictures to improve its products.</p></div>
 </div>
 <div id="tools"><button id="fresh" disabled>New item</button><button id="zoom" disabled>Zoom 2x</button><button id="look" disabled>Look</button><button id="light" disabled>Light</button><button id="stop" disabled>Stop</button></div>
 </div>
@@ -86,7 +86,7 @@ dialog{color:var(--ink);background:var(--paper);border:0;padding:0;width:min(100
 .find{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 0;border-top:1px solid var(--line)}.find img{width:56px;height:56px;border-radius:8px;object-fit:cover}.find .o{display:block;text-align:left;background:none;color:var(--ink);padding:0;font-weight:400}.find .o b{display:block}
 </style>
 <dialog id="tag" aria-label="Price"><div class="in" id="tagin"></div></dialog>
-<dialog id="book" aria-label="Your finds"><div class="in"><h2>Your finds</h2><p id="none" class="soft">Everything you price is saved here.</p><div id="list"></div><p id="undo" hidden></p><div class="row"><button id="rekey">Change key</button><button id="shut">Back to camera</button></div></div></dialog>
+<dialog id="book" aria-label="Your finds"><div class="in"><h2>Your finds</h2><p id="none" class="soft">Everything you price is saved here.</p><div id="list"></div><p id="undo" hidden></p><p id="spent" class="soft" hidden></p><div class="row"><button id="rekey">Change key</button><button id="shut">Back to camera</button></div></div></dialog>
 
 <script src="app.js"></script>
 </body>
