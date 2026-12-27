@@ -61,18 +61,32 @@ button,.btn{font:inherit;font-weight:600;line-height:1.15;color:inherit;border:0
 </style>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
 <symbol id="i-light" viewBox="0 0 24 24"><path d="M8 3h8v4l-2 3v10a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1V10L8 7zM8 7h8M12 13v2"/></symbol>
+<symbol id="i-flip" viewBox="0 0 24 24"><path d="M4 9a8.5 8.5 0 0 1 15-2.500M20 3v4h-4M20 15a8.500 8.500 0 0 1-15 2.500M4 21v-4h4"/></symbol>
 <symbol id="i-gear" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
 <symbol id="i-grid" viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></symbol>
 <symbol id="i-ok" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 </svg>
 <div id="app" class="off">
-  <div id="stage"><video id="v" playsinline muted autoplay></video><div id="box"><i></i><i></i><i></i><i></i><div id="beam"></div></div><svg id="wires" aria-hidden="true"></svg><div id="marks"></div><div id="tapr"></div></div>
+  <div id="stage"><video id="v" playsinline muted autoplay></video><div id="box"><i></i><i></i><i></i><i></i><div id="beam"></div></div><svg id="wires" aria-hidden="true"></svg><div id="marks"></div><div id="tapr"></div><div id="guide" hidden></div><canvas id="freeze" width="0" height="0"></canvas></div>
   <div id="flash"></div>
-  <div class="top"><div id="stat" role="status"></div><button class="rnd" id="light" aria-label="Light" aria-pressed="false" hidden><svg class="ic"><use href="#i-light"/></svg></button><button class="rnd" id="gear" aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></button><button class="rnd" id="lib" aria-label="Your collection"><svg class="ic"><use href="#i-grid"/></svg></button></div>
+  <div class="top"><div id="stat" role="status"></div><button class="rnd" id="light" aria-label="Light" aria-pressed="false" hidden><svg class="ic"><use href="#i-light"/></svg></button><button class="rnd" id="flip" aria-label="Switch front and rear camera" hidden><svg class="ic"><use href="#i-flip"/></svg></button><button class="rnd" id="gear" aria-label="Settings"><svg class="ic"><use href="#i-gear"/></svg></button><button class="rnd" id="lib" aria-label="Your collection"><svg class="ic"><use href="#i-grid"/></svg></button></div>
   <div id="hint" role="status"></div>
-  <div class="dock"><div id="lens" role="group" aria-label="Zoom"></div>
+  <div id="count" role="timer" hidden></div>
+  <div class="dock"><div class="opts"><button id="timer" aria-label="Timer"></button><div id="lens" role="group" aria-label="Zoom"></div><button id="ratio" aria-label="Frame shape"></button></div>
     <div id="ask"><p id="q"></p><button id="skip" hidden></button></div><div id="tray"></div>
     <div class="ctl"><button id="fresh">New item</button><button id="shut" aria-label="Capture now"><svg id="ring" viewBox="0 0 88 88" aria-hidden="true"><circle cx="44" cy="44" r="40"/><circle class="p" cx="44" cy="44" r="40"/></svg><span></span></button><button id="priceit" disabled>Price it</button></div></div>
+  <div id="review" hidden><div><p id="rq"></p><p id="rs"></p></div><div class="acts"><button class="pill" id="retake">Retake</button><button class="pill red" id="use">Use photo</button></div></div>
+<style>
+.opts{display:flex;align-items:center;justify-content:space-between;gap:8px}.opts>button{min-width:58px;height:44px;border-radius:22px;background:var(--glass);font-size:14px;padding:0 10px}.opts>button[aria-pressed=true]{background:#fff;color:var(--ink)}
+#guide{position:absolute;box-shadow:0 0 0 3000px #0009;outline:1.5px solid #fffc;pointer-events:none}#guide.lines{background:linear-gradient(90deg,#0000 calc(33.3% - .5px),#fff7 0 calc(33.3% + .5px),#0000 0 calc(66.6% - .5px),#fff7 0 calc(66.6% + .5px),#0000 0),linear-gradient(#0000 calc(33.3% - .5px),#fff7 0 calc(33.3% + .5px),#0000 0 calc(66.6% - .5px),#fff7 0 calc(66.6% + .5px),#0000 0)}
+#freeze{position:absolute;inset:0;width:100%;height:100%;display:none}.frozen #freeze{display:block}.frozen .dock,.frozen .top,.frozen #hint,.frozen #box,.frozen #marks,.frozen #wires{visibility:hidden}.frozen #guide{z-index:1}
+#review{position:absolute;inset:auto 0 0;padding:0 20px calc(28px + env(safe-area-inset-bottom,0px));display:grid;gap:18px}#rq{font-size:30px;font-weight:600;font-stretch:82%;line-height:1.1;text-shadow:0 1px 10px #000a}#rs{text-shadow:0 1px 6px #000}
+#count{position:absolute;inset:0;display:grid;place-items:center;font-size:190px;font-weight:600;font-stretch:78%;text-shadow:0 4px 40px #000a;pointer-events:none}
+.album{display:flex;gap:10px;overflow-x:auto;margin-inline:-20px;padding-inline:20px}.album button{flex:none;width:104px;text-align:left;font-size:13px;color:var(--mute);display:grid;gap:5px;align-content:start}.album img{width:104px;height:130px;object-fit:cover;border-radius:14px;background:var(--fog)}
+.pickr{border-top:1px solid var(--line);padding:14px 0;display:grid;gap:10px;font-weight:600}#view .cap{position:absolute;left:20px;right:70px;top:calc(24px + env(safe-area-inset-top,0px));text-shadow:0 1px 6px #000}#view .acts:has(>:only-child)>*{grid-column:1/-1}
+#stat{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;padding:7px 14px 7px 32px;position:relative;align-content:center}#stat::before{position:absolute;left:14px;top:50%;margin-top:-4.5px}
+@media(orientation:landscape) and (max-height:520px){.dock{inset:auto 0 0 auto;width:min(48%,400px);gap:8px}.slot{height:48px}#ask{min-height:40px}#q{font-size:18px}#review{inset:auto 0 0 auto;width:min(48%,400px)}.hero{height:46vh}}
+</style>
 <style>
 .cover{position:absolute;inset:0;background:var(--red);overflow:auto;display:flex;flex-direction:column;padding:calc(26px + env(safe-area-inset-top,0px)) 24px calc(26px + env(safe-area-inset-bottom,0px));gap:16px}
 .cover h1,.cover h2{font-size:clamp(40px,12vw,58px)}.cover p,.cover li{font-size:18px;max-width:34ch}.cover ol{margin:0;padding-left:22px;display:grid;gap:12px}
@@ -121,6 +135,6 @@ dialog{border:0;padding:0;margin:auto auto 0;width:min(100%,900px);max-width:non
 <dialog id="book" aria-label="Your collection"></dialog>
 <dialog id="set" aria-label="Settings"></dialog>
 <dialog id="view" aria-label="Photo"></dialog>
-<script src="app.js?v=0f1ad8a8"></script>
+<script src="app.js?v=5927ee6a"></script>
 </body>
 </html>
