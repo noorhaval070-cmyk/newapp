@@ -102,6 +102,8 @@ function reset(){sid++;endReview(null);counting=null;queued=shooting=looking=fal
 
 /* ================= following and picture quality, all on the phone ================= */
 const W=128,small=el('canvas'),sg=small.getContext('2d',{willReadFrequently:true}),lens=el('canvas',{width:120,height:120}),lg=lens.getContext('2d',{willReadFrequently:true});
+const APPLE=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1;
+let boost=1,lum=120,shownBoost=1;
 let H=228,trk=null,prev=null,cur=null,tick=0,still=0,wait=0,peak=0,sharp=0,score=0,hint='',hintAt=0,hintNext='',dz=1,curZ=1;
 function view(){const w=stage.clientWidth,h=stage.clientHeight,k=Math.max(w/v.videoWidth,h/v.videoHeight)*dz,sw=w/k,sh=h/k;return[(v.videoWidth-sw)/2,(v.videoHeight-sh)/2,sw,sh]}
 function gray(){
@@ -110,9 +112,10 @@ function gray(){
 }
 const area=()=>trk?.ok?[clamp((trk.x-trk.w/2)/W,0,1),clamp((trk.y-trk.h/2)/H,0,1),clamp((trk.x+trk.w/2)/W,0,1),clamp((trk.y+trk.h/2)/H,0,1)]:[.2,.25,.8,.7];
 /* detail in the real camera pixels at the middle of the item, so focus is judged at full resolution */
-function detail(){
+const SPOTS=[[.5,.5],[.28,.36],[.72,.62]],seen3=[0,0,0];
+function detail(all){
   const[x,y,w,h]=view(),a=area(),n=lens.width,bw=a[2]-a[0],bh=a[3]-a[1];let best=0;
-  for(const[ox,oy]of[[.5,.5],[.28,.36],[.72,.62]]){const cx=x+w*(a[0]+bw*ox),cy=y+h*(a[1]+bh*oy);lg.drawImage(v,clamp(cx-n/2,0,Math.max(0,v.videoWidth-n)),clamp(cy-n/2,0,Math.max(0,v.videoHeight-n)),n,n,0,0,n,n);
+  for(const[ox,oy]of all?SPOTS:[SPOTS[(tick>>1)%3]]){const cx=x+w*(a[0]+bw*ox),cy=y+h*(a[1]+bh*oy);lg.drawImage(v,clamp(cx-n/2,0,Math.max(0,v.videoWidth-n)),clamp(cy-n/2,0,Math.max(0,v.videoHeight-n)),n,n,0,0,n,n);
     const d=lg.getImageData(0,0,n,n).data;let s=0,q=0,c=0;const L4=n*4;for(let j=2;j<n-2;j+=2)for(let i=2;i<n-2;i+=2){const p=(j*n+i)*4+1,z=4*d[p]-d[p-4]-d[p+4]-d[p-L4]-d[p+L4];s+=z;q+=z*z;c++}best=Math.max(best,q/c-(s/c)**2)}
   return best;
 }
@@ -136,19 +139,25 @@ function follow(g){
   t.miss=0;const nx=clamp(f[1],0,W),ny=clamp(f[2],0,H);t.vx=t.vx*.4+(nx-t.x)*.6;t.vy=t.vy*.4+(ny-t.y)*.6;t.x=nx;t.y=ny;t.w=clamp(t.w*f[3],10,W*1.1);t.h=clamp(t.h*f[3],10,H*1.1);
   if(f[0]<.94){const q=patch(g,t.x,t.y,t.w*.8,t.h*.8);let n=0;for(let i=0;i<q.length;i++){t.p[i]=t.p[i]*.9+q[i]*.1;n+=t.p[i]*t.p[i]}n=Math.sqrt(n)||1;for(let i=0;i<q.length;i++)t.p[i]/=n}
 }
+function light(){if(Math.abs(boost-shownBoost)<.015&&boost!==1)return;shownBoost=boost;v.style.filter=boost>1.03?`brightness(${boost.toFixed(2)})`:''}
+function expose(g){
+  const n=new Uint32Array(32);let s=0,c=0;for(let i=0;i<g.length;i+=5){n[g[i]>>3]++;s+=g[i];c++}lum=s/c;let k=0,p=31;for(;p>0;p--){k+=n[p];if(k>c*.06)break}
+  const want=lum<108?clamp(Math.min(118/Math.max(lum,1),252/((p+1)*8)*1.25),1,2.6):1;boost+=(want-boost)*(want>boost?.12:.2);if(Math.abs(boost-1)<.01)boost=1;light();
+}
 function judge(g,dt){
+  if(tick%2===0)expose(g);
   const mv=prev?diff(g,prev):99;prev=g;const a=area(),x0=a[0]*W|0,x1=a[2]*W|0,y0=a[1]*H|0,y1=a[3]*H|0;let m=0,hot=0,n=0;for(let y=y0;y<y1;y+=2)for(let x=x0;x<x1;x+=2){const p=g[y*W+x];m+=p;if(p>247)hot++;n++}m/=n||1;hot/=n||1;
-  if(tick%2)sharp=detail();peak=Math.max(peak*.996,sharp);const crisp=clamp(sharp/(peak*.6||1),0,1)*(sharp>5?1:.6);
-  still=mv<7?still+dt:mv<13?still:0;const steady=clamp(still/360,0,1),lit=clamp((m-18)/30,0,1)*(hot>.14?.6:1),big=trk?.ok?Math.max(trk.w/W,trk.h/H):.6;
+  if(tick%2){seen3[(tick>>1)%3]=detail();sharp=Math.max(...seen3)}peak=Math.max(peak*.996,sharp);const crisp=clamp(sharp/(peak*.6||1),0,1)*(sharp>5?1:.6);
+  still=mv<7?still+dt:mv<13?still:0;const steady=clamp(still/360,0,1),lit=clamp((m-8)/22,0,1)*(hot>.14?.6:1),big=trk?.ok?Math.max(trk.w/W,trk.h/H):.6;
   const ready=clamp(steady*.5+crisp*.32*lit+lit*.18,0,1);score+=(ready-score)*.35;wait=ready>.86?0:wait+dt;
-  const say=m<26?'Too dark'+($('light').hidden?'':', turn on the light'):hot>.14&&it.name?'Glare. Tilt it a little':trk?.ok&&it.name&&big<.24?'Move closer':mv>15&&wait>900?'Hold it still':crisp<.45&&still>500?'Out of focus. Move back a little':it.tip;
+  const say=m<14?'Too dark'+($('light').hidden?'':', turn on the light'):hot>.14&&it.name?'Glare. Tilt it a little':trk?.ok&&it.name&&big<.24?'Move closer':mv>15&&wait>900?'Hold it still':crisp<.45&&still>500?'Out of focus. Move back a little':it.tip;
   const now=performance.now();if(say!==hintNext){hintNext=say;hintAt=now}if(say!==hint&&now-hintAt>(say?450:250))hint=say;
-  return m>=22&&(ready>.86&&crisp>.55||wait>2600&&mv<18&&crisp>.35);
+  return m>=11&&(ready>.86&&crisp>.55||wait>2600&&mv<18&&crisp>.35);
 }
 const modal=()=>!!document.querySelector('dialog[open]');
 function loop(now){
   requestAnimationFrame(loop);if(live&&!opening)watchdog(now);if(!live||v.readyState<2||!v.videoWidth)return;
-  if(now-(loop.t||0)>66&&!modal()){
+  if(now-(loop.t||0)>80&&!modal()){
     const dt=Math.min(300,now-(loop.t||now));loop.t=now;tick++;const g=gray();cur=g;follow(g);const ok=judge(g,dt);
     if(ok&&auto&&pref('auto')&&!looking&&!shooting&&!pricing&&P.ready()&&now>rest&&now-it.last>1200){
       if(it.looks>=MAXLOOKS){auto=false;it.note='Tap the shutter to add more'}
@@ -176,7 +185,7 @@ const free=(...c)=>c.forEach(x=>{if(x)x.width=x.height=0}); // iPhones cap total
 const blob=(c,q,type='image/jpeg')=>new Promise((r,j)=>c.toBlob(b=>b?r(b):j(new Error('encode')),type,q));
 const shotC=el('canvas');
 let shooting=false,byHand=false,queued=false,counting=null,lookCtl=null,deciding=null;
-function cut(c,x,y,w,h,max,gain=1){const k=Math.min(1,max/Math.max(w,h)),o=el('canvas',{width:Math.max(1,Math.round(w*k)),height:Math.max(1,Math.round(h*k))}),g=o.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(c,x,y,w,h,0,0,o.width,o.height);if(gain>1.05){const n=Math.round(255*(1-1/gain));g.globalCompositeOperation='color-dodge';g.fillStyle=`rgb(${n},${n},${n})`;g.fillRect(0,0,o.width,o.height)}return o}
+function cut(c,x,y,w,h,max,gain=1){const k=Math.min(1,max/Math.max(w,h)),o=el('canvas',{width:Math.max(1,Math.round(w*k)),height:Math.max(1,Math.round(h*k))}),g=o.getContext('2d');g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';g.drawImage(c,x,y,w,h,0,0,o.width,o.height);if(gain>1.03){const n=Math.round(255*(1-1/gain));g.globalCompositeOperation='color-dodge';g.fillStyle=`rgb(${n},${n},${n})`;g.fillRect(0,0,o.width,o.height)}return o}
 /* the framing guide, as a part of what is on screen: what is inside it is exactly what gets saved */
 const RATIO={Full:0,'4:3':3/4,'1:1':1};
 function guide(){const r=RATIO[mem.get('ratio')]||0,w=stage.clientWidth,h=stage.clientHeight;if(!r)return[0,0,1,1];const t=h>w?r:1/r,gw=Math.min(w,h*t),gh=gw/t;return[(w-gw)/2/w,(h-gh)/2/h,gw/w,gh/h]}
@@ -185,16 +194,17 @@ function guide(){const r=RATIO[mem.get('ratio')]||0,w=stage.clientWidth,h=stage.
 async function burst(alive){
   let best=-1,a=area(),from=view();const g=shotC.getContext('2d');
   for(let i=0;i<7;i++){
-    await Promise.race([frame(),nap(120)]);if(!v.videoWidth||!alive())throw{code:'camera'};const s=detail();if(s>best*1.04){best=s;from=view();const[x,y,w,h]=from,k=Math.min(1,4096/Math.max(w,h)),cw=Math.round(w*k),ch=Math.round(h*k);if(shotC.width!==cw||shotC.height!==ch){shotC.width=cw;shotC.height=ch}g.drawImage(v,x,y,w,h,0,0,cw,ch);a=area()}
+    await Promise.race([frame(),nap(120)]);if(!v.videoWidth||!alive())throw{code:'camera'};const s=detail(true);if(s>best*1.04){best=s;from=view();const[x,y,w,h]=from,k=Math.min(1,4096/Math.max(w,h)),cw=Math.round(w*k),ch=Math.round(h*k);if(shotC.width!==cw||shotC.height!==ch){shotC.width=cw;shotC.height=ch}g.drawImage(v,x,y,w,h,0,0,cw,ch);a=area()}
   }
-  if(best<0||!shotC.width)throw{code:'camera'};return{a,from,vw:v.videoWidth,vh:v.videoHeight,boxed:!!trk?.ok,crisp:clamp(best/(peak*.6||1),0,1)};
+  if(best<0||!shotC.width)throw{code:'camera'};return{a,from,vw:v.videoWidth,vh:v.videoHeight,boxed:!!trk?.ok,boost,mean:mean(shotC),crisp:clamp(best/(peak*.6||1),0,1)};
 }
+const mean=c=>{const o=el('canvas',{width:16,height:16}),g=o.getContext('2d',{willReadFrequently:true});g.drawImage(c,0,0,16,16);const d=g.getImageData(0,0,16,16).data;let s=0;for(let i=0;i<d.length;i+=4)s+=d[i]*.3+d[i+1]*.59+d[i+2]*.11;free(o);return s/256};
 /* 2. a real still photo from the sensor, where the browser offers it. Used only if it shows the same scene as the preview and is better */
 async function decode(b){try{return await createImageBitmap(b,{imageOrientation:'from-image'})}catch{}const u=URL.createObjectURL(b),i=new Image();try{i.src=u;await i.decode();return i}finally{URL.revokeObjectURL(u)}}
 function tiny(c,x,y,w,h){const big=el('canvas',{width:288,height:480}),bg=big.getContext('2d'),o=el('canvas',{width:36,height:60}),g=o.getContext('2d',{willReadFrequently:true});bg.imageSmoothingQuality=g.imageSmoothingQuality='high';bg.drawImage(c,x,y,w,h,0,0,288,480);g.drawImage(big,0,0,36,60);free(big);const d=g.getImageData(0,0,36,60).data,r=new Float32Array(2160);let m=0,q=0;for(let i=0;i<2160;i++)m+=r[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;m/=2160;for(let i=0;i<2160;i++){r[i]-=m;q+=r[i]*r[i]}q=Math.sqrt(q)||1;for(let i=0;i<2160;i++)r[i]/=q;free(o);return r}
 function bite(c,a){const w=c.width*(a[2]-a[0])*.5,h=w,o=el('canvas',{width:220,height:220}),g=o.getContext('2d',{willReadFrequently:true});g.drawImage(c,c.width*(a[0]+a[2])/2-w/2,c.height*(a[1]+a[3])/2-h/2,w,h,0,0,220,220);const d=g.getImageData(0,0,220,220).data;let s=0,q=0,n=0;for(let y=1;y<219;y++)for(let x=1;x<219;x++){const p=(y*220+x)*4+1,z=4*d[p]-d[p-4]-d[p+4]-d[p-880]-d[p+880];s+=z;q+=z*z;n++}free(o);return q/n-(s/n)**2}
 async function photo(b,flash){
-  if(!still0||photoBusy||photoMiss>=2||!pref('still'))return null;const ic=still0,mx=k=>photoCaps?.[k]?.max,set={};if(mx('imageWidth')&&mx('imageHeight')){set.imageWidth=mx('imageWidth');set.imageHeight=mx('imageHeight')}
+  if(!still0||photoBusy||photoMiss>=2||!pref('still',!APPLE))return null;const ic=still0,mx=k=>photoCaps?.[k]?.max,set={};if(mx('imageWidth')&&mx('imageHeight')){set.imageWidth=mx('imageWidth');set.imageHeight=mx('imageHeight')}
   if(L(photoCaps?.fillLightMode).includes(flash?'flash':'off'))set.fillLightMode=flash?'flash':'off';
   photoBusy=true;let bmp=null;const work=(async()=>{try{return await ic.takePhoto(set)}catch{return await ic.takePhoto()}})();work.catch(()=>{}).finally(()=>{photoBusy=false});
   try{
@@ -210,8 +220,8 @@ async function photo(b,flash){
 const FORMAT={JPEG:['image/jpeg',.94],'JPEG max':['image/jpeg',.99],WebP:['image/webp',.94],PNG:['image/png']};
 async function develop(c,b){
   const cw=c.width,ch=c.height,a=b.a,px=(a[2]-a[0])*(b.boxed?.09:0),py=(a[3]-a[1])*(b.boxed?.09:0),x0=clamp(a[0]-px,0,1)*cw,y0=clamp(a[1]-py,0,1)*ch,w=clamp(a[2]+px,0,1)*cw-x0,h=clamp(a[3]+py,0,1)*ch-y0;
-  const s=cut(c,x0,y0,w,h,64),d=s.getContext('2d').getImageData(0,0,s.width,s.height).data,l=[];for(let i=0;i<d.length;i+=4)l.push(Math.max(d[i],d[i+1],d[i+2]));l.sort((p,q)=>p-q);const hi=l[Math.floor(l.length*.98)]||255,gain=hi<200?Math.min(1.9,232/Math.max(40,hi)):1;
-  const g=b.guide,o=cut(c,g[0]*cw,g[1]*ch,g[2]*cw,g[3]*ch,4096),[type,q]=FORMAT[mem.get('format')]||FORMAT.JPEG;
+  const s=cut(c,x0,y0,w,h,64),d=s.getContext('2d').getImageData(0,0,s.width,s.height).data,l=[];for(let i=0;i<d.length;i+=4)l.push(Math.max(d[i],d[i+1],d[i+2]));l.sort((p,q)=>p-q);const hi=l[Math.floor(l.length*.98)]||255,gain=Math.max(b.boost,hi<200?Math.min(2.6,232/Math.max(40,hi)):1);
+  const up=c===shotC?b.boost:clamp(b.boost*b.mean/Math.max(1,mean(c)),1,2.6),g=b.guide,o=cut(c,g[0]*cw,g[1]*ch,g[2]*cw,g[3]*ch,4096,up),[type,q]=FORMAT[mem.get('format')]||FORMAT.JPEG;
   const full=cut(c,0,0,cw,ch,1600,gain),close=cut(c,x0,y0,w,h,2000,gain),pw=Math.min(w,h*1.3),ph=Math.min(h,w*1.3),face=cut(c,x0+(w-pw)/2,y0+(h-ph)/2,pw,ph,P.img,gain),eye=cut(full,0,0,full.width,full.height,1024),zoom=cut(close,0,0,close.width,close.height,1152);
   try{
     let orig=await blob(o,q,type);if(orig.type!==type)orig=await blob(o,.94); // Safari can't write WebP, so it falls back to JPEG
@@ -223,7 +233,7 @@ const pulse=id=>{const e=$(id);e.classList.remove('go');void e.offsetWidth;e.cla
 async function countdown(n){const c=counting={};$('count').hidden=false;for(let i=n;i>0&&counting===c;i--){$('count').textContent=i;say(String(i));for(let j=0;j<10&&counting===c;j++)await nap(100)}$('count').hidden=true;const ok=counting===c;counting=null;return ok}
 /* 4. freeze-frame: the exact picture, right away, with retake or use */
 function review(b){
-  const f=$('freeze'),g=f.getContext('2d');f.width=shotC.width;f.height=shotC.height;g.drawImage(shotC,0,0);$('review').hidden=false;app.classList.add('frozen');$('rq').textContent=b.crisp>.6?'Sharp. Keep it?':'A bit soft. Retake it?';$('rs').textContent=mp(shotC.width*b.guide[2],shotC.height*b.guide[3]);$('use').focus({preventScroll:true});
+  const f=$('freeze'),g=f.getContext('2d');f.width=shotC.width;f.height=shotC.height;g.drawImage(shotC,0,0);f.style.filter=b.boost>1.03?`brightness(${b.boost.toFixed(2)})`:'';$('review').hidden=false;app.classList.add('frozen');$('rq').textContent=b.crisp>.6?'Sharp. Keep it?':'A bit soft. Retake it?';$('rs').textContent=mp(shotC.width*b.guide[2],shotC.height*b.guide[3]);$('use').focus({preventScroll:true});
   return new Promise(r=>{deciding=r});
 }
 const mp=(w,h)=>(w*h/1e6).toFixed(1)+' megapixels, '+Math.round(w)+' × '+Math.round(h);
@@ -238,7 +248,7 @@ async function capture({manual=false,point=null,grid=null}={}){
   try{
     const secs=manual?Number(mem.get('timer'))||0:0;if(secs&&!await countdown(secs))return;if(my!==sid)return;
     const flash=manual&&pref('flash',false),hard=flash&&still0&&photoMiss<2&&L(photoCaps?.fillLightMode).includes('flash');if(flash&&!hard&&caps.torch&&!lit){pulseLight=await torch(true);if(pulseLight)await nap(450)}
-    app.classList.add('busy');const b=await burst(()=>my===sid);b.guide=guide();if(my!==sid)return;pulse('flash');g0=cur||gray();z0=curZ;const job=photo(b,flash);
+    app.classList.add('busy');const b=await burst(()=>my===sid);b.guide=guide();if(my!==sid)return;pulse('flash');g0=cur||gray();z0=curZ;const job=manual&&pref('review')?photo(b,flash):Promise.resolve(null);
     if(manual&&pref('review')){app.classList.remove('busy');job.then(p=>{if(p&&deciding)$('rs').textContent=mp(p.width*b.guide[2],p.height*b.guide[3])});const keepIt=await review(b);if(my!==sid||!keepIt){job.then(p=>free(p));return}app.classList.add('busy')}
     c=await job;if(my!==sid)return;s=await develop(c||shotC,b);it.looks++;it.seenViews.push(grid||coarse(g0));
   }catch(e){if(my===sid){it.note=e?.code==='camera'?'The camera blinked. Try again':'That photo did not save. Try again'}return}
@@ -270,7 +280,7 @@ function learn(r,s,g0,z0,manual){
   const q=L(r.box_2d).map(n=>clamp(Number(n)/1000,0,1));let b=[.2,.25,.6,.45];if(q.length===4&&q.every(Number.isFinite)&&q[2]-q[0]>.03&&q[3]-q[1]>.03)b=[q[1],q[0],Math.max(.07,q[3]-q[1]),Math.max(.05,q[2]-q[0])];
   lock(g0,b,z0);
   setMarks(L(r.marks).slice(0,3).filter(m=>m?.t&&Number.isFinite(+m.point?.[0])&&Number.isFinite(+m.point?.[1])).map(m=>({t:S(m.t,20),s:S(m.s,26),x:clamp((m.point[1]/1000-b[0])/b[2],0,1),y:clamp((m.point[0]/1000-b[1])/b[3],0,1)})));
-  if(pref('zoom')&&!it.zoomed&&trk){const part=Math.max(trk.w/W,trk.h/H*.8),ox=Math.abs(trk.x/W-.5),oy=Math.abs(trk.y/H-.45),k=Math.min(.6/part,3/curZ,.3/Math.max(.01,ox),.26/Math.max(.01,oy));it.zoomed=true;if(part<.42&&k>1.25)setZoom(Math.round(curZ*k*10)/10)}
+  if(pref('zoom',false)&&!it.zoomed&&trk){const part=Math.max(trk.w/W,trk.h/H*.8),ox=Math.abs(trk.x/W-.5),oy=Math.abs(trk.y/H-.45),k=Math.min(.6/part,3/curZ,.3/Math.max(.01,ox),.26/Math.max(.01,oy));it.zoomed=true;if(part<.42&&k>1.25)setZoom(Math.round(curZ*k*10)/10)}
   if(!nextSlot()&&!it.priced)price();
 }
 function trouble(e){
@@ -290,14 +300,14 @@ function tapAt(e){
 }
 
 /* ================= camera: open, switch, tune, recover, release ================= */
-let stream=null,caps={},base=1,lit=false,zt=0,gen=0,opening=null,facing=mem.get('facing')==='user'?'user':'environment',cams=1,still0=null,photoCaps=null,photoMiss=0,photoBusy=false,lastPhoto='',frameAt=0,frameT=-1,healed=0,healAt=0,want=false,openSize=[0,0];
+let stream=null,caps={},base=1,lit=false,zt=0,gen=0,opening=null,facing=mem.get('facing')==='user'?'user':'environment',cams=1,still0=null,photoCaps=null,photoMiss=0,photoBusy=false,lastPhoto='',frameAt=0,frameT=-1,zoomSent=false,torchSent=false,healed=0,healAt=0,want=false,openSize=[0,0];
 const track0=()=>stream?.getVideoTracks()[0];
 const stopAll=s=>s?.getTracks().forEach(t=>{t.onended=t.onmute=t.onunmute=null;t.stop()});
 /* best first, then easier. Only "ideal" values, so no phone is refused for lacking 4K */
 const SIZES=[[3840,2160],[2560,1440],[1920,1080],[1280,720],null];
 async function ask1(who){
   let last;for(const z of SIZES){
-    const video={...who,...(z?{width:{ideal:z[0]},height:{ideal:z[1]},frameRate:{ideal:30}}:{})};
+    const video={...who,...(z?{width:{ideal:z[0]},height:{ideal:z[1]},frameRate:{ideal:24}}:{})};
     try{return await navigator.mediaDevices.getUserMedia({audio:false,video})}catch(e){last=e;if(!['OverconstrainedError','NotReadableError','AbortError','TrackStartError'].includes(e?.name))throw e}
   }throw last;
 }
@@ -306,7 +316,7 @@ async function acquire(){
   let s=await ask1({facingMode:{ideal:facing}});
   try{ // the multi-lens camera changes lens by itself, so close-ups stay in focus. Labels come in the phone's language
     const all=(await navigator.mediaDevices.enumerateDevices()).filter(d=>d.kind==='videoinput');cams=all.length;
-    if(facing==='environment'){const back=all.filter(d=>d.label&&!FRONT.test(d.label)),w=back.find(d=>TRIPLE.test(d.label))||back.find(d=>DUALWIDE.test(d.label));
+    if(facing==='environment'&&pref('macro',false)){const back=all.filter(d=>d.label&&!FRONT.test(d.label)),w=back.find(d=>TRIPLE.test(d.label))||back.find(d=>DUALWIDE.test(d.label));
       if(w&&w.deviceId!==s.getVideoTracks()[0].getSettings().deviceId){stopAll(s);s=await ask1({deviceId:{exact:w.deviceId}}).catch(()=>ask1({facingMode:{ideal:facing}}))}}
   }catch(e){if(!s.active)throw e}
   return s;
@@ -318,21 +328,18 @@ function openCam(){
     const s=await acquire();if(my!==gen||document.hidden){stopAll(s);throw{name:'Stale'}}
     stream=s;const t=track0();caps=t.getCapabilities?.()||{};base=t.getSettings?.().zoom||1;
     t.onended=()=>{if(stream===s)halt('The camera was taken away by the phone. Tap Try again.')};
-    t.onmute=()=>{if(live)$('stat').textContent=shown='Camera paused by the phone'};t.onunmute=()=>{shown='';frameAt=performance.now()};
+    t.onmute=()=>{if(live&&!photoBusy)$('stat').textContent=shown='Camera paused by the phone'};t.onunmute=()=>{shown='';frameAt=performance.now()};
     v.srcObject=s;await v.play();if(my!==gen){throw{name:'Stale'}}
     const st=t.getSettings?.()||{};openSize=[st.width||v.videoWidth,st.height||v.videoHeight];
     still0=null;photoCaps=null;photoMiss=0;photoBusy=false;lastPhoto='';if('ImageCapture' in window)try{still0=new ImageCapture(t);still0.getPhotoCapabilities().then(c=>{if(my===gen)photoCaps=c}).catch(()=>{})}catch{}
-    lit=false;dz=1;curZ=1;prev=null;peak=0;frameT=-1;frameAt=performance.now();v.style.transform='';$('light').hidden=!caps.torch;$('light').setAttribute('aria-pressed','false');$('flip').hidden=cams<2;lensBar();await tune();
+    lit=false;dz=1;curZ=1;prev=null;peak=0;frameT=-1;frameAt=performance.now();v.style.transform='';$('light').hidden=!caps.torch;$('light').setAttribute('aria-pressed','false');$('flip').hidden=cams<2;zoomSent=torchSent=false;boost=1;light();lensBar();
   })().finally(()=>{opening=null});
 }
 function closeCam(){gen++;stopAll(stream);stream=null;still0=null;v.srcObject=null;v.pause()}
-/* Each applyConstraints call replaces the one before, so focus, exposure, colour, zoom and light always go together */
+/* Nothing is sent to the camera until you zoom or use the light. Exposure and colour stay with the phone, which does them best */
 async function tune(){
-  const t=track0();if(!t?.applyConstraints)return;const a={},has=(k,x)=>L(caps[k]).includes(x);
-  for(const k of['focusMode','exposureMode','whiteBalanceMode'])if(has(k,'continuous'))a[k]='continuous';if(native())a.zoom=clamp(curZ*base,caps.zoom.min,caps.zoom.max);if(caps.torch)a.torch=lit;
-  if(!Object.keys(a).length)return;
-  try{await t.applyConstraints({advanced:[a]})}catch{const b={};if('zoom' in a)b.zoom=a.zoom;if('torch' in a)b.torch=a.torch;if(Object.keys(b).length)await t.applyConstraints({advanced:[b]})}
-  const s=t.getSettings?.()||{};if(s.width&&s.width*s.height<openSize[0]*openSize[1]*.8)await t.applyConstraints({width:{ideal:openSize[0]},height:{ideal:openSize[1]},advanced:[a]}).catch(()=>{});
+  const t=track0();if(!t?.applyConstraints)return;const a={};if(native()&&(curZ!==1||zoomSent)){a.zoom=clamp(curZ*base,caps.zoom.min,caps.zoom.max);zoomSent=true}if(caps.torch&&(lit||torchSent)){a.torch=lit;torchSent=true}
+  if(Object.keys(a).length)await t.applyConstraints({advanced:[a]});
 }
 async function sorry(e){
   let st='';try{st=(await navigator.permissions.query({name:'camera'})).state}catch{}
@@ -355,7 +362,7 @@ v.addEventListener('resize',()=>{prev=null;if(trk)trk.ok=false;it.seenViews=[]})
 /* a frozen feed (a call came in, the phone took the camera) is reopened by itself, at most 3 times */
 function watchdog(now){
   if(v.currentTime!==frameT){frameT=v.currentTime;frameAt=now;if(healed&&now-healAt>30000)healed=0;return}
-  if(stream&&!opening&&!document.hidden&&now-frameAt>4000&&healed<3){healed++;healAt=frameAt=now;closeCam();begin(true)}
+  const t=track0();if(t&&(t.muted||t.readyState==='ended')&&!photoBusy&&!opening&&!document.hidden&&now-frameAt>6000&&healed<3){healed++;healAt=frameAt=now;closeCam();begin(true)}
 }
 
 /* ---------- zoom and light ---------- */
@@ -495,10 +502,10 @@ $('lib').onclick=$('lib2').onclick=shelf;
 
 /* ================= settings ================= */
 function settings(){
-  const d=$('set'),row=(id,t,s,def=true)=>{const c=el('input',{type:'checkbox',className:'sw',id:'s-'+id,checked:pref(id,def),onchange(){setPref(id,c.checked);if(id==='voice'){said='';if(c.checked)P.speak('Voice is on');else P.hush()}}}),l=el('label',{textContent:t},el('span',{textContent:s}));l.htmlFor=c.id;return el('div',{className:'row'},el('div',{},l),c)};
+  const d=$('set'),row=(id,t,s,def=true)=>{const c=el('input',{type:'checkbox',className:'sw',id:'s-'+id,checked:pref(id,def),onchange(){setPref(id,c.checked);if(id==='macro'&&live){closeCam();begin(true)}if(id==='voice'){said='';if(c.checked)P.speak('Voice is on');else P.hush()}}}),l=el('label',{textContent:t},el('span',{textContent:s}));l.htmlFor=c.id;return el('div',{className:'row'},el('div',{},l),c)};
   const pick=(k,t,opts,def)=>{const c=el('div',{className:'chips'},...opts.map(o=>{const b=el('button',{type:'button',textContent:o,onclick(){mem.set(k,o);c.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))}});b.setAttribute('aria-pressed',(mem.get(k)||def)===o);return b}));return el('div',{className:'pickr'},el('span',{textContent:t}),c)};
-  const st=track0()?.getSettings?.()||{},info=live?`Video ${v.videoWidth} × ${v.videoHeight}. Still photos: ${still0?(lastPhoto||'ready'):'not offered by this browser, using the sharpest video frame'}. Focus: ${st.focusMode||'automatic'}. ${facing==='user'?'Front':'Rear'} camera${track0()?.label?', '+track0().label:''}.`:'The camera is off.';
-  d.replaceChildren(shutX(d),el('div',{className:'pad'},el('h2',{textContent:'Settings'}),el('div',{},row('auto','Take photos by itself','Captures when the picture is steady and sharp'),row('zoom','Zoom in by itself','Fills the frame when the item is small'),row('review','Check photos I take','Shows the photo with Retake or Use photo after you press the shutter'),row('flash','Flash','Lights up when you press the shutter, if the phone allows it',false),row('grid','Grid lines','Thirds, to line things up',false),row('still','Use still photos','Takes a real photo instead of a video frame when the browser can'),P.keepShots?row('orig','Keep full-size photos','Saved with each find on this phone'):'',pick('format','Photo file',Object.keys(FORMAT),'JPEG'),P.voice?row('voice','Voice','Says what to show next, and the price',false):'',...P.rows(d)),el('div',{className:'acts'},btn('Turn camera off',()=>{d.close();halt('Tap Start when you are ready.')},'wide')),el('div',{},el('b',{textContent:'Camera check'}),el('p',{className:'mute',textContent:info})),el('p',{className:'mute',textContent:'Live scanner 3'})));d.showModal();
+  const st=track0()?.getSettings?.()||{},info=live?`Video ${v.videoWidth} × ${v.videoHeight}. Still photos: ${still0?(lastPhoto||'ready'):'not offered by this browser, using the sharpest video frame'}. Light: ${Math.round(lum)} of 255${boost>1.03?', brightened '+boost.toFixed(1)+'×':''}. Zoom: ${st.zoom??'none'}. ${facing==='user'?'Front':'Rear'} camera${track0()?.label?', '+track0().label:''}.`:'The camera is off.';
+  d.replaceChildren(shutX(d),el('div',{className:'pad'},el('h2',{textContent:'Settings'}),el('div',{},row('auto','Take photos by itself','Captures when the picture is steady and sharp'),row('zoom','Zoom in by itself','Fills the frame when the item is small',false),row('macro','Close-up lens','Focuses closer, but the picture can be darker. Restarts the camera',false),row('review','Check photos I take','Shows the photo with Retake or Use photo after you press the shutter'),row('flash','Flash','Lights up when you press the shutter, if the phone allows it',false),row('grid','Grid lines','Thirds, to line things up',false),row('still','Use still photos','Bigger photos when you press the shutter. The picture can go dark for a moment',!APPLE),P.keepShots?row('orig','Keep full-size photos','Saved with each find on this phone'):'',pick('format','Photo file',Object.keys(FORMAT),'JPEG'),P.voice?row('voice','Voice','Says what to show next, and the price',false):'',...P.rows(d)),el('div',{className:'acts'},btn('Turn camera off',()=>{d.close();halt('Tap Start when you are ready.')},'wide')),el('div',{},el('b',{textContent:'Camera check'}),el('p',{className:'mute',textContent:info})),el('p',{className:'mute',textContent:'Live scanner 3.1'})));d.showModal();
 }
 $('gear').onclick=settings;
 
